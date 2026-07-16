@@ -18,3 +18,9 @@ expertMode = true
 [postMerge]
 path = "scripts/post-merge.sh"
 timeoutMs = 20000
+
+[userenv]
+
+[userenv.shared]
+BACKEND_WALLET_ADDRESS = "0xAb04E279f2aCcb8D1E0CdA8a1601F41D96bc0ec3"
+SUPABASE_URL = "https://nbadfcwjnetgchwapuux.supabase.co/rest/v1/"
