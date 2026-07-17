@@ -35,7 +35,7 @@ router.post("/users", async (req, res): Promise<void> => {
     contact_telegram,
     contact_email,
     admin_email,
-  } = parsed.data;
+  } = parsed.data as any;
 
   // For contributors, generate a deterministic wallet address from their UUID.
   // This gives each contributor a unique, stable onchain identifier without

@@ -187,13 +187,8 @@ router.post("/contributions/:id/issue", async (req, res): Promise<void> => {
     return;
   }
 
-  // Mark as approved first
-  await supabase
-    .from("contributions")
-    .update({ status: "approved", updated_at: new Date().toISOString() })
-    .eq("id", id);
-
-  // Issue onchain
+  // Issue onchain — no intermediate status update; contribution stays "pending"
+  // until the chain confirms, then atomically flips to "issued".
   // wallet_address may be null for users registered before the column was added —
   // derive it deterministically from their UUID as a guaranteed fallback.
   const walletFromDb = (contribution.users as { wallet_address: string | null } | null)?.wallet_address;

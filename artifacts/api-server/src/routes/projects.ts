@@ -11,7 +11,7 @@ router.post("/projects", async (req, res): Promise<void> => {
     return;
   }
 
-  const { name, description, owner_id, website_url, logo_url, admin_email, x_handle, color } = parsed.data;
+  const { name, description, owner_id, website_url, logo_url, admin_email, x_handle, color } = parsed.data as any;
 
   // Verify owner exists and is a project account
   const { data: owner } = await supabase

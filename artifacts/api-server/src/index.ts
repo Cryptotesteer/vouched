@@ -1,5 +1,6 @@
 import app from "./app";
 import { logger } from "./lib/logger";
+import { backfillMissingWalletAddresses } from "./lib/startup.js";
 
 const rawPort = process.env["PORT"];
 
@@ -14,6 +15,11 @@ const port = Number(rawPort);
 if (Number.isNaN(port) || port <= 0) {
   throw new Error(`Invalid PORT value: "${rawPort}"`);
 }
+
+// Run startup migrations before accepting traffic
+backfillMissingWalletAddresses().catch((err) =>
+  logger.error({ err }, "startup: backfill failed unexpectedly"),
+);
 
 app.listen(port, (err) => {
   if (err) {
