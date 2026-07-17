@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { supabase } from "../lib/supabase.js";
-import { issueCredentialOnchain, hashEvidence } from "../lib/chain.js";
+import { issueCredentialOnchain, hashEvidence, deriveWalletAddress } from "../lib/chain.js";
 import {
   CreateContributionBody,
   IssueCredentialBody,
@@ -194,13 +194,12 @@ router.post("/contributions/:id/issue", async (req, res): Promise<void> => {
     .eq("id", id);
 
   // Issue onchain
-  const contributorWallet = (contribution.users as { wallet_address: string } | null)?.wallet_address;
+  // wallet_address may be null for users registered before the column was added —
+  // derive it deterministically from their UUID as a guaranteed fallback.
+  const walletFromDb = (contribution.users as { wallet_address: string | null } | null)?.wallet_address;
+  const contributorWallet: string = walletFromDb || deriveWalletAddress(contribution.contributor_id);
   const projectName = (contribution.projects as { name: string } | null)?.name;
 
-  if (!contributorWallet) {
-    res.status(400).json({ error: "Contributor wallet address not found" });
-    return;
-  }
   if (!projectName) {
     res.status(400).json({ error: "Project name not found" });
     return;
@@ -222,7 +221,12 @@ router.post("/contributions/:id/issue", async (req, res): Promise<void> => {
     credentialId = result.credentialId;
   } catch (err) {
     req.log.error({ err }, "Onchain credential issuance failed");
-    res.status(500).json({ error: "Onchain transaction failed" });
+    // Revert status back to pending so the admin can retry via the dashboard
+    await supabase
+      .from("contributions")
+      .update({ status: "pending", updated_at: new Date().toISOString() })
+      .eq("id", id);
+    res.status(500).json({ error: "Onchain transaction failed — the claim has been reset to pending. Please try again." });
     return;
   }
 

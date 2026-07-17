@@ -3,6 +3,7 @@ import {
   useListProjects, useListContributions, useIssueCredential,
   useListUsers, useCreateProject,
   getListContributionsQueryKey, getListProjectsQueryKey,
+  getListUsersQueryKey,
 } from "@workspace/api-client-react";
 import { Link, useLocation } from "wouter";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -208,15 +209,20 @@ function ProjectReviewSection({ project }: { project: any }) {
           toast({
             title: approved ? "Credential Issued ✓" : "Claim Rejected",
             description: approved
-              ? "Transaction submitted to Monad mainnet."
+              ? "Transaction confirmed on Monad mainnet."
               : "The claim has been removed from the queue.",
           });
-          queryClient.invalidateQueries({
-            queryKey: getListContributionsQueryKey({ project_id: project.id, status: "pending" }),
-          });
+          // Invalidate all contribution views so passport cards update everywhere
+          queryClient.invalidateQueries({ queryKey: getListContributionsQueryKey({ project_id: project.id, status: "pending" }) });
+          queryClient.invalidateQueries({ queryKey: getListContributionsQueryKey({ status: "issued" }) });
+          queryClient.invalidateQueries({ queryKey: getListContributionsQueryKey({}) });
+          queryClient.invalidateQueries({ queryKey: getListUsersQueryKey() });
         },
-        onError: () => {
-          toast({ title: "Action failed", variant: "destructive" });
+        onError: (err: any) => {
+          const msg = err?.error?.error ?? err?.message ?? "Onchain transaction failed. The claim has been reset to pending — try again.";
+          toast({ title: "Action Failed", description: msg, variant: "destructive" });
+          // Refresh the pending queue in case status was reverted to pending
+          queryClient.invalidateQueries({ queryKey: getListContributionsQueryKey({ project_id: project.id, status: "pending" }) });
         },
       }
     );
@@ -304,14 +310,15 @@ function ProjectReviewSection({ project }: { project: any }) {
                       size="sm"
                       onClick={() => handleAction(contrib.id, true)}
                       disabled={issueMutation.isPending}
-                      className="h-8 px-4 bg-primary text-primary-foreground hover:bg-primary/90 text-xs gap-1.5"
+                      className="h-8 px-4 text-xs gap-1.5 font-semibold"
+                      style={{ background: "#836EF9", color: "#fff", border: "none" }}
                     >
                       {issueMutation.isPending ? (
-                        <Loader2 className="h-3 w-3 animate-spin" />
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
                       ) : (
                         <ShieldCheck className="h-3.5 w-3.5" />
                       )}
-                      Approve & Issue
+                      {issueMutation.isPending ? "Issuing…" : "Approve"}
                     </Button>
                   </div>
                 </div>

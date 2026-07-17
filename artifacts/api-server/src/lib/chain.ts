@@ -7,6 +7,7 @@ import {
   type Hash,
   keccak256,
   toBytes,
+  getAddress,
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 
@@ -155,6 +156,16 @@ export async function issueCredentialOnchain(params: {
  */
 export function hashEvidence(evidenceUrl: string): string {
   return keccak256(toBytes(evidenceUrl));
+}
+
+/**
+ * Derive a stable Ethereum address from a Supabase UUID.
+ * Mirrors the logic in routes/users.ts so the issue route can fall back
+ * to a computed address when wallet_address is missing from the DB row.
+ */
+export function deriveWalletAddress(userId: string): string {
+  const hash = keccak256(toBytes(userId));
+  return getAddress(`0x${hash.slice(-40)}`);
 }
 
 /**
