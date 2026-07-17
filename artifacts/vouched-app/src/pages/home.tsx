@@ -79,12 +79,18 @@ export default function Home() {
   const { data: projects } = useListProjects();
 
   const [activity, setActivity] = useState<{ type: string; label: string; timestamp: string }[] | null>(null);
+  const [activityKey, setActivityKey] = useState(0); // bumped on each poll to re-animate
 
   useEffect(() => {
-    fetch("/api/activity")
-      .then(r => r.json())
-      .then(setActivity)
-      .catch(() => setActivity([]));
+    const load = () =>
+      fetch("/api/activity")
+        .then((r) => r.json())
+        .then((data) => { setActivity(data); setActivityKey((k) => k + 1); })
+        .catch(() => setActivity([]));
+
+    load(); // initial fetch
+    const interval = setInterval(load, 30_000); // poll every 30 s
+    return () => clearInterval(interval);
   }, []);
 
   const getProjectName = (id: string) =>
@@ -253,7 +259,7 @@ export default function Home() {
             {activity.map((event, i) => {
               const style = EVENT_STYLES[event.type] ?? EVENT_STYLES["contribution_submitted"]!;
               return (
-                <div key={i} className="flex items-center gap-4 border border-white/5 bg-card/30 rounded-xl px-5 py-4 hover:bg-card/50 transition-colors">
+                <div key={`${activityKey}-${i}`} className="flex items-center gap-4 border border-white/5 bg-card/30 rounded-xl px-5 py-4 hover:bg-card/50 transition-colors animate-in fade-in slide-in-from-bottom-1 duration-300" style={{ animationDelay: `${i * 40}ms` }}>
                   <span className={`w-2 h-2 rounded-full flex-shrink-0 ${style.dot}`} />
                   <p className="text-sm text-foreground/90 flex-1 min-w-0 truncate">{event.label}</p>
                   <div className="flex items-center gap-2 flex-shrink-0">

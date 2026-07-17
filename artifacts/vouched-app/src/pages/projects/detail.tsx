@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ExternalLink, CheckCircle, Clock, Link as LinkIcon, AlertCircle } from "lucide-react";
+import { ExternalLink, CheckCircle, Clock, Link as LinkIcon, AlertCircle, Building2 } from "lucide-react";
 import { formatAddress, formatTxHash } from "@/lib/utils";
 import { useToast } from "@/components/ui/toast";
 import { useQueryClient } from "@tanstack/react-query";
@@ -78,15 +78,31 @@ export default function ProjectDetail() {
         
         <div className="relative z-10 space-y-6">
           <Badge variant="outline" className="text-primary border-primary/20 bg-primary/5">PROJECT IDENTITY</Badge>
-          <h1 className="text-4xl md:text-5xl font-bold tracking-tight">{project.name}</h1>
-          <p className="text-xl text-muted-foreground max-w-2xl leading-relaxed">
-            {project.description}
-          </p>
-          {project.website_url && (
-            <a href={project.website_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-sm font-medium text-primary hover:underline">
-              <LinkIcon className="w-4 h-4" /> {project.website_url}
-            </a>
-          )}
+          <div className="flex items-start gap-5">
+            {/* Project logo / pfp */}
+            <div className="relative h-20 w-20 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center overflow-hidden shrink-0">
+              {project.logo_url && (
+                <img
+                  src={project.logo_url}
+                  alt={project.name}
+                  className="absolute inset-0 h-full w-full object-cover"
+                  onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
+                />
+              )}
+              <Building2 className="h-8 w-8 text-primary/40" />
+            </div>
+            <div className="space-y-3 flex-1 min-w-0">
+              <h1 className="text-4xl md:text-5xl font-bold tracking-tight">{project.name}</h1>
+              <p className="text-xl text-muted-foreground max-w-2xl leading-relaxed">
+                {project.description}
+              </p>
+              {project.website_url && (
+                <a href={project.website_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-sm font-medium text-primary hover:underline">
+                  <LinkIcon className="w-4 h-4" /> {project.website_url}
+                </a>
+              )}
+            </div>
+          </div>
         </div>
       </div>
 

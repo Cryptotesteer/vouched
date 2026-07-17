@@ -50,6 +50,27 @@ router.post("/contributions", async (req, res): Promise<void> => {
     return;
   }
 
+  // Block resubmission to the same project within 24 hours
+  const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const { data: recentSub } = await supabase
+    .from("contributions")
+    .select("id, created_at")
+    .eq("contributor_id", contributor_id)
+    .eq("project_id", project_id)
+    .in("status", ["pending", "issued"])
+    .gte("created_at", twentyFourHoursAgo)
+    .maybeSingle();
+
+  if (recentSub) {
+    const submittedAt = new Date(recentSub.created_at).getTime();
+    const hoursAgo = Math.floor((Date.now() - submittedAt) / 3_600_000);
+    const hoursUntil = Math.ceil(24 - (Date.now() - submittedAt) / 3_600_000);
+    res.status(409).json({
+      error: `You already submitted to this project ${hoursAgo}h ago. Try again in ${hoursUntil}h.`,
+    });
+    return;
+  }
+
   // Compute evidence hash at submission time
   const evidence_hash = hashEvidence(evidence_url);
 
@@ -79,9 +100,10 @@ router.get("/contributions", async (req, res): Promise<void> => {
   let query = supabase.from("contributions").select("*").order("created_at", { ascending: false });
 
   const { contributor_id, project_id, status } = req.query;
-  if (typeof contributor_id === "string") query = query.eq("contributor_id", contributor_id);
-  if (typeof project_id === "string") query = query.eq("project_id", project_id);
-  if (typeof status === "string") query = query.eq("status", status);
+  // Guard against empty strings — Supabase rejects "" as an invalid UUID
+  if (typeof contributor_id === "string" && contributor_id.length > 0) query = query.eq("contributor_id", contributor_id);
+  if (typeof project_id === "string" && project_id.length > 0) query = query.eq("project_id", project_id);
+  if (typeof status === "string" && status.length > 0) query = query.eq("status", status);
 
   const { data, error } = await query;
   if (error) {

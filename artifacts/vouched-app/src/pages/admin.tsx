@@ -1,14 +1,20 @@
 import { useState, useRef } from "react";
-import { useListProjects, useListContributions, useIssueCredential, useListUsers, useCreateProject } from "@workspace/api-client-react";
+import {
+  useListProjects, useListContributions, useIssueCredential,
+  useListUsers, useCreateProject,
+  getListContributionsQueryKey, getListProjectsQueryKey,
+} from "@workspace/api-client-react";
 import { Link, useLocation } from "wouter";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Plus, ExternalLink, ShieldAlert, Lock, Upload, X, Loader2 } from "lucide-react";
+import {
+  ShieldCheck, ExternalLink, Lock, Upload, X, Loader2,
+  Plus, AlertCircle, Inbox, Building2, Globe,
+} from "lucide-react";
 import { useToast } from "@/components/ui/toast";
 import { useQueryClient } from "@tanstack/react-query";
-import { getListContributionsQueryKey, getListProjectsQueryKey } from "@workspace/api-client-react";
 import { z } from "zod";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -17,37 +23,40 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/lib/auth";
 
+// ── helpers ─────────────────────────────────────────────────────────────────
+
 async function uploadFile(file: File, bucket: "avatars" | "logos"): Promise<string> {
   const fd = new FormData();
   fd.append("file", file);
   const res = await fetch(`/api/upload?bucket=${bucket}`, { method: "POST", body: fd });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error((err as any).error || "Upload failed");
-  }
-  const { url } = await res.json();
-  return url as string;
+  if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as any).error || "Upload failed");
+  return ((await res.json()) as any).url as string;
+}
+
+function timeAgo(iso: string) {
+  const diff = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
+  if (diff < 60) return `${diff}s ago`;
+  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+  if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
+  return `${Math.floor(diff / 86400)}d ago`;
 }
 
 const projectFormSchema = z.object({
-  name: z.string().min(2),
-  description: z.string().min(10),
+  name: z.string().min(2, "Name must be at least 2 characters"),
+  description: z.string().min(10, "Description must be at least 10 characters"),
   website_url: z.string().url().optional().or(z.literal("")),
 });
+
+// ── Main page ────────────────────────────────────────────────────────────────
 
 export default function Admin() {
   const { user, profile, isLoading: isLoadingAuth } = useAuth();
   const [, setLocation] = useLocation();
-  const { toast } = useToast();
-  const queryClient = useQueryClient();
 
-  const activeAdminId = user?.id ?? "";
-
-  // The auth guard above ensures activeAdminId is set before this renders
   const { data: projects } = useListProjects();
-  const myProjects = projects?.filter(p => p.owner_id === activeAdminId) || [];
+  const activeAdminId = user?.id ?? "";
+  const myProjects = projects?.filter((p) => p.owner_id === activeAdminId) ?? [];
 
-  // Show loading state while session resolves
   if (isLoadingAuth) {
     return (
       <div className="container mx-auto px-4 py-24 max-w-md text-center text-muted-foreground">
@@ -56,7 +65,6 @@ export default function Admin() {
     );
   }
 
-  // Not logged in at all
   if (!user) {
     return (
       <div className="container mx-auto px-4 py-24 max-w-md">
@@ -64,7 +72,7 @@ export default function Admin() {
           <CardHeader>
             <Lock className="mx-auto w-10 h-10 text-muted-foreground/50 mb-2" />
             <CardTitle className="text-2xl">Project Admin Access</CardTitle>
-            <CardDescription>You need to be logged in as a project account to access this dashboard.</CardDescription>
+            <CardDescription>You need to be logged in as a project account.</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
             <Button onClick={() => setLocation("/login")}>Log In</Button>
@@ -75,7 +83,6 @@ export default function Admin() {
     );
   }
 
-  // Logged in as contributor — wrong account type
   if (profile?.account_type === "contributor") {
     return (
       <div className="container mx-auto px-4 py-24 max-w-md">
@@ -83,10 +90,12 @@ export default function Admin() {
           <CardHeader>
             <Lock className="mx-auto w-10 h-10 text-muted-foreground/50 mb-2" />
             <CardTitle className="text-2xl">Project Accounts Only</CardTitle>
-            <CardDescription>This dashboard is for project accounts. Your current account is a contributor profile.</CardDescription>
+            <CardDescription>This dashboard is for project accounts. You're logged in as a contributor.</CardDescription>
           </CardHeader>
           <CardContent>
-            <Button variant="outline" className="border-white/10 w-full" onClick={() => setLocation("/")}>Back to Home</Button>
+            <Button variant="outline" className="border-white/10 w-full" onClick={() => setLocation(`/contributors/${user.id}`)}>
+              View My Profile
+            </Button>
           </CardContent>
         </Card>
       </div>
@@ -94,66 +103,80 @@ export default function Admin() {
   }
 
   return (
-    <div className="container mx-auto px-4 py-12 max-w-6xl space-y-8">
-      <div className="flex items-center justify-between">
+    <div className="container mx-auto px-4 py-10 max-w-6xl space-y-10">
+
+      {/* ── Page header ── */}
+      <div className="flex items-center gap-4">
+        <div className="p-2.5 rounded-xl bg-primary/10 border border-primary/20 shrink-0">
+          <ShieldCheck className="h-6 w-6 text-primary" />
+        </div>
         <div>
-          <h1 className="text-4xl font-bold tracking-tight">Admin Dashboard</h1>
-          <p className="text-muted-foreground mt-2">Manage your projects and review claims.</p>
+          <h1 className="text-3xl font-bold tracking-tight">Project Dashboard</h1>
+          <p className="text-muted-foreground text-sm mt-0.5">
+            Review contribution claims and manage your projects
+          </p>
         </div>
       </div>
 
+      {/* ── Tabs ── */}
       <Tabs defaultValue="review" className="w-full">
-        <TabsList className="bg-card border border-white/5 mb-8">
-          <TabsTrigger value="review" className="data-[state=active]:bg-primary/20 data-[state=active]:text-primary">
+        <TabsList className="bg-card/60 border border-white/10 mb-8 h-11">
+          <TabsTrigger
+            value="review"
+            className="data-[state=active]:bg-primary/20 data-[state=active]:text-primary px-6"
+          >
             Review Claims
           </TabsTrigger>
-          <TabsTrigger value="projects">
+          <TabsTrigger value="projects" className="px-6">
             My Projects
           </TabsTrigger>
         </TabsList>
 
+        {/* ── Review Claims tab ── */}
         <TabsContent value="review">
           {myProjects.length === 0 ? (
-            <div className="text-center py-24 border border-dashed border-white/10 rounded-xl bg-card/20">
-              <ShieldAlert className="mx-auto h-12 w-12 text-muted-foreground/50 mb-4" />
-              <h3 className="text-lg font-medium">No projects found</h3>
-              <p className="text-muted-foreground mt-2 mb-6">You need to create a project before you can receive claims.</p>
+            <div className="flex flex-col items-center justify-center text-center py-24 border border-dashed border-white/10 rounded-2xl bg-card/20">
+              <div className="p-4 rounded-full bg-primary/5 border border-primary/10 mb-4">
+                <Inbox className="h-10 w-10 text-primary/40" />
+              </div>
+              <h3 className="text-lg font-semibold mb-1">No projects yet</h3>
+              <p className="text-muted-foreground text-sm mb-6 max-w-xs">
+                Create your first project to start receiving and reviewing work claims.
+              </p>
+              <Button variant="outline" className="border-white/10 gap-2" onClick={() => {
+                (document.querySelector('[data-value="projects"]') as HTMLElement)?.click();
+              }}>
+                <Plus className="h-4 w-4" /> Create a Project
+              </Button>
             </div>
           ) : (
-            <div className="space-y-12">
-              {myProjects.map(project => (
+            <div className="space-y-14">
+              {myProjects.map((project) => (
                 <ProjectReviewSection key={project.id} project={project} />
               ))}
             </div>
           )}
         </TabsContent>
 
+        {/* ── My Projects tab ── */}
         <TabsContent value="projects">
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
+
+            {/* Project cards */}
             <div className="lg:col-span-2 space-y-4">
-              <h2 className="text-xl font-bold mb-4">Active Projects</h2>
               {myProjects.length === 0 ? (
-                <p className="text-muted-foreground">You don't own any projects yet.</p>
+                <div className="flex flex-col items-center justify-center text-center py-20 border border-dashed border-white/10 rounded-2xl bg-card/20">
+                  <Building2 className="h-10 w-10 text-muted-foreground/40 mb-3" />
+                  <p className="text-muted-foreground text-sm">No projects yet — create your first one.</p>
+                </div>
               ) : (
-                myProjects.map(project => (
-                  <Card key={project.id} className="border-white/10 bg-card/40">
-                    <CardHeader>
-                      <CardTitle>{project.name}</CardTitle>
-                      {project.website_url && <CardDescription>{project.website_url}</CardDescription>}
-                    </CardHeader>
-                    <CardContent>
-                      <p className="text-sm text-muted-foreground">{project.description}</p>
-                      <div className="mt-4 pt-4 border-t border-white/5">
-                        <Link href={`/projects/${project.id}`} className="text-sm text-primary hover:underline">
-                          View public page →
-                        </Link>
-                      </div>
-                    </CardContent>
-                  </Card>
+                myProjects.map((project) => (
+                  <ProjectCard key={project.id} project={project} />
                 ))
               )}
             </div>
-            
+
+            {/* Create project form */}
             <div className="lg:col-span-1">
               <CreateProjectForm ownerId={activeAdminId} />
             </div>
@@ -164,81 +187,233 @@ export default function Admin() {
   );
 }
 
-// Sub-component for rendering the review queue for a specific project
+// ── ProjectReviewSection ─────────────────────────────────────────────────────
+
 function ProjectReviewSection({ project }: { project: any }) {
-  const { data: contributions } = useListContributions({ project_id: project.id, status: "pending" });
+  const { data: contributions, isLoading } = useListContributions({ project_id: project.id, status: "pending" });
   const { data: users } = useListUsers();
   const issueMutation = useIssueCredential();
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
-  const getUserName = (userId: string) => users?.find(u => u.id === userId)?.display_name || "Unknown User";
+  const accentColor: string = project.color ?? "#836EF9";
+
+  const getUser = (userId: string) => users?.find((u) => u.id === userId);
 
   const handleAction = (contributionId: string, approved: boolean) => {
-    issueMutation.mutate({ id: contributionId, data: { approved } }, {
-      onSuccess: () => {
-        toast({
-          title: approved ? "Credential Issued" : "Claim Rejected",
-          description: approved ? "Transaction submitted." : "Claim removed from queue.",
-        });
-        queryClient.invalidateQueries({ queryKey: getListContributionsQueryKey({ project_id: project.id, status: "pending" }) });
+    issueMutation.mutate(
+      { id: contributionId, data: { approved } },
+      {
+        onSuccess: () => {
+          toast({
+            title: approved ? "Credential Issued ✓" : "Claim Rejected",
+            description: approved
+              ? "Transaction submitted to Monad mainnet."
+              : "The claim has been removed from the queue.",
+          });
+          queryClient.invalidateQueries({
+            queryKey: getListContributionsQueryKey({ project_id: project.id, status: "pending" }),
+          });
+        },
+        onError: () => {
+          toast({ title: "Action failed", variant: "destructive" });
+        },
       }
-    });
+    );
   };
 
-  if (!contributions || contributions.length === 0) return null;
+  if (isLoading) return null;
+  if (!contributions || contributions.length === 0) {
+    return (
+      <div>
+        <ProjectSectionHeader project={project} accentColor={accentColor} count={0} />
+        <div className="flex items-center gap-3 text-sm text-muted-foreground bg-card/20 border border-dashed border-white/10 rounded-xl px-5 py-6 mt-4">
+          <ShieldCheck className="h-5 w-5 text-green-500/60 shrink-0" />
+          All caught up — no pending claims for this project.
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-3 border-b border-white/10 pb-2">
-        <h3 className="text-xl font-bold">{project.name}</h3>
-        <Badge variant="secondary" className="bg-primary/10 text-primary">{contributions.length} Pending</Badge>
-      </div>
+      <ProjectSectionHeader project={project} accentColor={accentColor} count={contributions.length} />
 
-      <div className="grid gap-4">
-        {contributions.map(contrib => (
-          <Card key={contrib.id} className="border-white/10 bg-card/40">
-            <CardContent className="p-6">
-              <div className="grid md:grid-cols-[1fr_200px] gap-6">
-                <div className="space-y-3">
-                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <span className="font-semibold text-foreground">{getUserName(contrib.contributor_id)}</span>
-                    <span>claims:</span>
-                  </div>
-                  <div className="bg-background/50 p-4 rounded-md text-sm border border-white/5 font-medium">
-                    {contrib.description}
-                  </div>
-                  <a href={contrib.evidence_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-sm text-primary hover:underline">
-                    <ExternalLink className="w-4 h-4" /> View Evidence
-                  </a>
+      {contributions.map((contrib) => {
+        const contributor = getUser(contrib.contributor_id);
+        const initial = contributor?.display_name?.[0]?.toUpperCase() ?? "?";
+        const avatarUrl = (contributor as any)?.avatar_url as string | undefined;
+
+        return (
+          <Card
+            key={contrib.id}
+            className="border-white/10 bg-card/40 backdrop-blur-sm overflow-hidden"
+            style={{ borderLeftColor: `${accentColor}60`, borderLeftWidth: "3px" }}
+          >
+            <CardContent className="p-5">
+              <div className="flex gap-4">
+                {/* Contributor avatar */}
+                <div className="relative w-10 h-10 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center overflow-hidden shrink-0 mt-0.5">
+                  {avatarUrl && (
+                    <img
+                      src={avatarUrl}
+                      alt={contributor?.display_name}
+                      className="absolute inset-0 w-full h-full object-cover"
+                      onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
+                    />
+                  )}
+                  <span className="text-sm font-bold text-primary leading-none">{initial}</span>
                 </div>
-                <div className="flex flex-col justify-center gap-2 border-l border-white/5 pl-6">
-                  <Button 
-                    onClick={() => handleAction(contrib.id, true)}
-                    disabled={issueMutation.isPending}
-                    className="w-full bg-primary/20 text-primary border border-primary/50 hover:bg-primary hover:text-primary-foreground"
-                  >
-                    Approve & Issue
-                  </Button>
-                  <Button 
-                    variant="outline" 
-                    onClick={() => handleAction(contrib.id, false)}
-                    disabled={issueMutation.isPending}
-                    className="w-full border-destructive/50 text-destructive hover:bg-destructive/10"
-                  >
-                    Reject
-                  </Button>
+
+                {/* Content */}
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap mb-2">
+                    <span className="font-semibold text-sm text-foreground">
+                      {contributor?.display_name ?? "Unknown Contributor"}
+                    </span>
+                    <span className="text-xs text-muted-foreground">is requesting a credential</span>
+                    <span className="text-xs text-muted-foreground/60 ml-auto font-mono shrink-0">
+                      {timeAgo(contrib.created_at)}
+                    </span>
+                  </div>
+
+                  <blockquote className="text-sm text-foreground/80 bg-background/40 border border-white/5 rounded-lg px-3 py-2.5 mb-3 leading-relaxed italic">
+                    "{contrib.description}"
+                  </blockquote>
+
+                  <div className="flex items-center gap-3 flex-wrap">
+                    <a
+                      href={contrib.evidence_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" /> View Evidence
+                    </a>
+                    <div className="flex-1" />
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleAction(contrib.id, false)}
+                      disabled={issueMutation.isPending}
+                      className="h-8 px-4 border-destructive/30 text-destructive hover:bg-destructive/10 text-xs"
+                    >
+                      Reject
+                    </Button>
+                    <Button
+                      size="sm"
+                      onClick={() => handleAction(contrib.id, true)}
+                      disabled={issueMutation.isPending}
+                      className="h-8 px-4 bg-primary text-primary-foreground hover:bg-primary/90 text-xs gap-1.5"
+                    >
+                      {issueMutation.isPending ? (
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      ) : (
+                        <ShieldCheck className="h-3.5 w-3.5" />
+                      )}
+                      Approve & Issue
+                    </Button>
+                  </div>
                 </div>
               </div>
             </CardContent>
           </Card>
-        ))}
-      </div>
+        );
+      })}
     </div>
   );
 }
 
-// Sub-component for creating a new project
+function ProjectSectionHeader({
+  project, accentColor, count,
+}: { project: any; accentColor: string; count: number }) {
+  return (
+    <div className="flex items-center gap-3">
+      {/* Mini logo */}
+      <div
+        className="relative h-8 w-8 rounded-lg flex items-center justify-center overflow-hidden shrink-0 border text-xs font-bold"
+        style={{ background: `${accentColor}15`, borderColor: `${accentColor}30`, color: accentColor }}
+      >
+        {project.logo_url && (
+          <img
+            src={project.logo_url}
+            alt={project.name}
+            className="absolute inset-0 w-full h-full object-cover"
+            onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
+          />
+        )}
+        {project.name[0]?.toUpperCase()}
+      </div>
+      <h3 className="text-xl font-bold">{project.name}</h3>
+      {count > 0 && (
+        <Badge className="bg-yellow-500/10 text-yellow-400 border border-yellow-500/20 text-xs gap-1">
+          <AlertCircle className="h-3 w-3" /> {count} pending
+        </Badge>
+      )}
+    </div>
+  );
+}
+
+// ── ProjectCard ──────────────────────────────────────────────────────────────
+
+function ProjectCard({ project }: { project: any }) {
+  const accentColor: string = project.color ?? "#836EF9";
+  return (
+    <Card
+      className="border-white/10 bg-card/40 hover:bg-card/60 transition-all overflow-hidden"
+      style={{ borderColor: `${accentColor}25` }}
+    >
+      <div className="h-1 w-full" style={{ background: accentColor }} />
+      <CardHeader className="flex flex-row items-center gap-4 pb-3 pt-4">
+        {/* Logo */}
+        <div
+          className="relative h-12 w-12 rounded-xl flex items-center justify-center overflow-hidden shrink-0 border text-sm font-bold"
+          style={{ background: `${accentColor}15`, borderColor: `${accentColor}30`, color: accentColor }}
+        >
+          {project.logo_url && (
+            <img
+              src={project.logo_url}
+              alt={project.name}
+              className="absolute inset-0 w-full h-full object-cover"
+              onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
+            />
+          )}
+          {project.name[0]?.toUpperCase()}
+        </div>
+        <div className="flex-1 min-w-0">
+          <CardTitle className="text-base truncate">{project.name}</CardTitle>
+          {project.description && (
+            <CardDescription className="text-xs mt-0.5 line-clamp-1">{project.description}</CardDescription>
+          )}
+        </div>
+      </CardHeader>
+      <CardContent className="pt-0 pb-4">
+        {project.website_url && (
+          <a
+            href={project.website_url}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-primary mb-3 transition-colors"
+          >
+            <Globe className="h-3 w-3" />
+            <span className="truncate max-w-[200px]">{project.website_url.replace(/^https?:\/\//, "")}</span>
+          </a>
+        )}
+        <div className="flex items-center gap-3 pt-2 border-t border-white/5">
+          <Link
+            href={`/projects/${project.id}`}
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
+          >
+            View public page <ExternalLink className="h-3 w-3" />
+          </Link>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+// ── CreateProjectForm ────────────────────────────────────────────────────────
+
 function CreateProjectForm({ ownerId }: { ownerId: string }) {
   const createProject = useCreateProject();
   const queryClient = useQueryClient();
@@ -257,10 +432,9 @@ function CreateProjectForm({ ownerId }: { ownerId: string }) {
     if (!file) return;
     setUploadingLogo(true);
     try {
-      const url = await uploadFile(file, "logos");
-      setLogoUrl(url);
+      setLogoUrl(await uploadFile(file, "logos"));
     } catch {
-      toast({ title: "Upload failed", description: "Could not upload logo. Please try again.", variant: "destructive" });
+      toast({ title: "Upload failed", description: "Could not upload logo.", variant: "destructive" });
     } finally {
       setUploadingLogo(false);
       if (logoInputRef.current) logoInputRef.current.value = "";
@@ -268,27 +442,27 @@ function CreateProjectForm({ ownerId }: { ownerId: string }) {
   }
 
   const onSubmit = (values: z.infer<typeof projectFormSchema>) => {
-    createProject.mutate({ 
-      data: { 
-        ...values, 
-        owner_id: ownerId,
-        ...(logoUrl ? { logo_url: logoUrl } : {}),
-      } 
-    }, {
-      onSuccess: () => {
-        toast({ title: "Project Created", description: "Your project is now live." });
-        form.reset();
-        setLogoUrl(null);
-        queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() });
+    createProject.mutate(
+      { data: { ...values, owner_id: ownerId, ...(logoUrl ? { logo_url: logoUrl } : {}) } as any },
+      {
+        onSuccess: () => {
+          toast({ title: "Project Created", description: "Your project is now live." });
+          form.reset();
+          setLogoUrl(null);
+          queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() });
+        },
+        onError: () => {
+          toast({ title: "Failed to create project", variant: "destructive" });
+        },
       }
-    });
+    );
   };
 
   return (
     <Card className="border-white/10 bg-card/60 backdrop-blur-sm sticky top-24">
-      <CardHeader>
-        <CardTitle className="text-lg flex items-center gap-2">
-          <Plus className="w-5 h-5 text-primary" /> New Project
+      <CardHeader className="pb-4">
+        <CardTitle className="text-base flex items-center gap-2">
+          <Plus className="w-4 h-4 text-primary" /> New Project
         </CardTitle>
       </CardHeader>
       <CardContent>
@@ -299,9 +473,9 @@ function CreateProjectForm({ ownerId }: { ownerId: string }) {
               name="name"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Project Name</FormLabel>
+                  <FormLabel className="text-xs">Project Name</FormLabel>
                   <FormControl>
-                    <Input className="bg-background/50" {...field} />
+                    <Input className="bg-background/50 h-9" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -312,9 +486,9 @@ function CreateProjectForm({ ownerId }: { ownerId: string }) {
               name="website_url"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Website (Optional)</FormLabel>
+                  <FormLabel className="text-xs">Website <span className="text-muted-foreground font-normal">(optional)</span></FormLabel>
                   <FormControl>
-                    <Input className="bg-background/50" placeholder="https://" {...field} />
+                    <Input className="bg-background/50 h-9" placeholder="https://" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -325,9 +499,9 @@ function CreateProjectForm({ ownerId }: { ownerId: string }) {
               name="description"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Description</FormLabel>
+                  <FormLabel className="text-xs">Description</FormLabel>
                   <FormControl>
-                    <Textarea className="bg-background/50 min-h-[100px]" {...field} />
+                    <Textarea className="bg-background/50 min-h-[80px] text-sm" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -336,33 +510,27 @@ function CreateProjectForm({ ownerId }: { ownerId: string }) {
 
             {/* Logo upload */}
             <div className="space-y-1.5">
-              <p className="text-sm font-medium">Project Logo <span className="text-muted-foreground text-xs font-normal">(optional)</span></p>
+              <p className="text-xs font-medium">Logo <span className="text-muted-foreground font-normal">(optional)</span></p>
               <input ref={logoInputRef} type="file" accept="image/*" className="hidden" onChange={handleLogoChange} />
               {logoUrl ? (
-                <div className="flex items-center gap-3 p-3 rounded-lg border border-primary/30 bg-primary/5">
-                  <img src={logoUrl} alt="Logo preview" className="h-10 w-10 rounded-md object-cover border border-white/10" />
+                <div className="flex items-center gap-3 p-2.5 rounded-lg border border-primary/30 bg-primary/5">
+                  <img src={logoUrl} alt="Logo" className="h-9 w-9 rounded-md object-cover border border-white/10" />
                   <span className="text-xs text-muted-foreground flex-1 truncate">Logo uploaded</span>
-                  <Button type="button" variant="ghost" size="sm" className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive" onClick={() => setLogoUrl(null)}>
-                    <X className="h-3.5 w-3.5" />
+                  <Button type="button" variant="ghost" size="sm" className="h-6 w-6 p-0 text-muted-foreground hover:text-destructive" onClick={() => setLogoUrl(null)}>
+                    <X className="h-3 w-3" />
                   </Button>
                 </div>
               ) : (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="w-full border-dashed border-white/15 bg-white/[0.02] hover:border-white/30 gap-2"
-                  onClick={() => logoInputRef.current?.click()}
-                  disabled={uploadingLogo}
-                >
-                  {uploadingLogo ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+                <Button type="button" variant="outline" size="sm" className="w-full h-9 border-dashed border-white/15 gap-2 text-xs"
+                  onClick={() => logoInputRef.current?.click()} disabled={uploadingLogo}>
+                  {uploadingLogo ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
                   {uploadingLogo ? "Uploading…" : "Upload Logo"}
                 </Button>
               )}
             </div>
 
-            <Button type="submit" className="w-full" disabled={createProject.isPending || uploadingLogo}>
-              {createProject.isPending ? <><Loader2 className="h-4 w-4 animate-spin mr-2" />Creating…</> : "Create Project"}
+            <Button type="submit" className="w-full h-9 text-sm gap-2" disabled={createProject.isPending || uploadingLogo}>
+              {createProject.isPending ? <><Loader2 className="h-3.5 w-3.5 animate-spin" />Creating…</> : "Create Project"}
             </Button>
           </form>
         </Form>
