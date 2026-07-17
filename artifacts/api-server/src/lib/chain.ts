@@ -10,21 +10,20 @@ import {
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 
-// Monad Testnet chain definition
-export const monadTestnet = defineChain({
-  id: 10143,
-  name: "Monad Testnet",
+// Monad Mainnet chain definition
+export const monadMainnet = defineChain({
+  id: 143,
+  name: "Monad",
   nativeCurrency: { name: "MON", symbol: "MON", decimals: 18 },
   rpcUrls: {
-    default: { http: ["https://testnet-rpc.monad.xyz"] },
+    default: { http: ["https://rpc.monad.xyz"] },
   },
   blockExplorers: {
     default: {
       name: "MonadScan",
-      url: "https://testnet.monadexplorer.com",
+      url: "https://monadexplorer.com",
     },
   },
-  testnet: true,
 });
 
 // VouchedCredential ABI — only what the backend needs
@@ -96,7 +95,7 @@ function getWalletAccount() {
 }
 
 export const publicClient = createPublicClient({
-  chain: monadTestnet,
+  chain: monadMainnet,
   transport: http(),
 });
 
@@ -115,7 +114,7 @@ export async function issueCredentialOnchain(params: {
 
   const walletClient = createWalletClient({
     account,
-    chain: monadTestnet,
+    chain: monadMainnet,
     transport: http(),
   });
 

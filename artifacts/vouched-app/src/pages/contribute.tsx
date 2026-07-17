@@ -140,7 +140,7 @@ export default function Contribute() {
                       />
                     </FormControl>
                     <FormDescription>
-                      This text will be permanently hashed onto the Monad testnet.
+                      This text will be permanently hashed onto Monad.
                     </FormDescription>
                     <FormMessage />
                   </FormItem>

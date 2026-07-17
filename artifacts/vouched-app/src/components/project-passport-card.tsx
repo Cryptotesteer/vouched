@@ -233,7 +233,7 @@ export function ProjectPassportCard({ project, user, credentials }: Props) {
                     </span>
                     {c.tx_hash && (
                       <a
-                        href={`https://testnet.monadexplorer.com/tx/${c.tx_hash}`}
+                        href={`https://monadexplorer.com/tx/${c.tx_hash}`}
                         target="_blank"
                         rel="noreferrer"
                         onClick={(e) => e.stopPropagation()}

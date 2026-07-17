@@ -26,7 +26,7 @@ export default function ProjectDetail() {
       onSuccess: () => {
         toast({
           title: "Credential Issued",
-          description: "Transaction submitted to Monad testnet. It will be permanent shortly.",
+          description: "Transaction submitted to Monad. It will be permanent shortly.",
         });
         queryClient.invalidateQueries({ queryKey: getListContributionsQueryKey({ project_id: id }) });
       },
@@ -129,7 +129,7 @@ export default function ProjectDetail() {
                       <div className="flex items-center justify-between text-xs text-muted-foreground">
                         <span>Monad Tx</span>
                         {cred.tx_hash ? (
-                          <a href={`https://testnet.monadexplorer.com/tx/${cred.tx_hash}`} target="_blank" rel="noreferrer" className="text-primary hover:underline flex items-center gap-1 font-mono">
+                          <a href={`https://monadexplorer.com/tx/${cred.tx_hash}`} target="_blank" rel="noreferrer" className="text-primary hover:underline flex items-center gap-1 font-mono">
                             {formatTxHash(cred.tx_hash)} <ExternalLink className="w-3 h-3" />
                           </a>
                         ) : (

@@ -26,3 +26,18 @@ BACKEND_WALLET_ADDRESS = "0x65097d7E885A7eE864a92301A1280e59BAb95c7e"
 SUPABASE_URL = "https://nbadfcwjnetgchwapuux.supabase.co"
 CONTRACT_ADDRESS = "0x082e9feF122B4437B9284E52d546eb1524936C15"
 VITE_SUPABASE_URL = "https://nbadfcwjnetgchwapuux.supabase.co"
+
+[nix]
+channel = "stable-25_05"
+
+[[ports]]
+localPort = 8080
+externalPort = 8080
+
+[[ports]]
+localPort = 8081
+externalPort = 8081
+
+[[ports]]
+localPort = 25419
+externalPort = 80

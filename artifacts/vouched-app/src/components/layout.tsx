@@ -81,7 +81,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <span className="text-sm font-medium">Vouched</span>
           </div>
           <p className="text-xs text-muted-foreground">
-            Onchain proof of work for Web3 contributors. Monad testnet.
+            Onchain proof of work for Web3 contributors. Monad mainnet.
           </p>
         </div>
       </footer>

@@ -58,11 +58,11 @@ Vouched lets Web3 projects verify contributor work onchain, giving community man
 
 ## Smart contract
 
-**`VouchedCredential.sol`** — deployed at `0x082e9feF122B4437B9284E52d546eb1524936C15` on Monad testnet (chain ID 10143).
+**`VouchedCredential.sol`** — deployed at `0x082e9feF122B4437B9284E52d546eb1524936C15` on Monad mainnet (chain ID 143).
 
 `issueCredential(address contributor, string project, string description, bytes32 evidenceHash)` — called by the backend wallet when a project approves a submission. Returns a `credentialId` stored onchain permanently.
 
-View issued credentials on [MonadScan](https://testnet.monadexplorer.com/address/0x082e9feF122B4437B9284E52d546eb1524936C15).
+View issued credentials on [MonadScan](https://monadexplorer.com/address/0x082e9feF122B4437B9284E52d546eb1524936C15).
 
 ---
 
