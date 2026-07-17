@@ -1,19 +1,10 @@
 import { useGetStats, useListContributions, useListUsers, useListProjects } from "@workspace/api-client-react";
 import { Link } from "wouter";
-import { ArrowRight, ShieldCheck, Hexagon, Users, Building2, Briefcase, Zap, Clock } from "lucide-react";
+import { ArrowRight, ShieldCheck, Hexagon, Users, Building2, Briefcase, Zap } from "lucide-react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useEffect, useState } from "react";
 import { ProjectPassportCard } from "@/components/project-passport-card";
-
-// ── relative time ──────────────────────────────────────────────
-function timeAgo(iso: string) {
-  const diff = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
-  if (diff < 60) return `${diff}s ago`;
-  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
-  if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
-  return `${Math.floor(diff / 86400)}d ago`;
-}
 
 // ── activity event type colours ────────────────────────────────
 const EVENT_STYLES: Record<string, { dot: string; badge: string; label: string }> = {
@@ -79,19 +70,28 @@ export default function Home() {
   const { data: projects } = useListProjects();
 
   const [activity, setActivity] = useState<{ type: string; label: string; timestamp: string }[] | null>(null);
-  const [activityKey, setActivityKey] = useState(0); // bumped on each poll to re-animate
+  const [windowStart, setWindowStart] = useState(0);
 
   useEffect(() => {
     const load = () =>
       fetch("/api/activity")
         .then((r) => r.json())
-        .then((data) => { setActivity(data); setActivityKey((k) => k + 1); })
+        .then((data) => { setActivity(data); setWindowStart(0); })
         .catch(() => setActivity([]));
 
     load(); // initial fetch
     const interval = setInterval(load, 30_000); // poll every 30 s
     return () => clearInterval(interval);
   }, []);
+
+  // Rolling ticker: cycle through events every 3 s when there are more than 5
+  useEffect(() => {
+    if (!activity || activity.length <= 5) { setWindowStart(0); return; }
+    const t = setInterval(() => {
+      setWindowStart(prev => (prev >= activity.length - 5 ? 0 : prev + 1));
+    }, 3000);
+    return () => clearInterval(t);
+  }, [activity?.length]);
 
   const getProjectName = (id: string) =>
     projects?.find(p => p.id === id)?.name ?? `Project ${id.slice(0, 6)}`;
@@ -169,7 +169,18 @@ export default function Home() {
           <p className="text-muted-foreground">Every verified contributor builds an onchain record. This is what it looks like.</p>
         </div>
         {(() => {
-          if (!topContributorUser) {
+          // Build up to 4 cards — one per unique (contributor × project) pair
+          type ShowcasePair = { contributorId: string; projectId: string; credentials: any[] };
+          const pairs: ShowcasePair[] = Object.values(
+            (allIssuedContributions ?? []).reduce<Record<string, ShowcasePair>>((acc, c) => {
+              const key = `${c.contributor_id}:${c.project_id}`;
+              if (!acc[key]) acc[key] = { contributorId: c.contributor_id, projectId: c.project_id, credentials: [] };
+              acc[key]!.credentials.push(c);
+              return acc;
+            }, {})
+          ).slice(0, 4);
+
+          if (pairs.length === 0) {
             return (
               <div className="w-full max-w-sm mx-auto h-[480px] rounded-2xl border border-white/5 bg-card/30 flex flex-col items-center justify-center text-center px-8 gap-4">
                 <Hexagon className="w-10 h-10 text-primary/30" />
@@ -177,36 +188,38 @@ export default function Home() {
               </div>
             );
           }
-          // Pick the project the top contributor has the most credentials for
-          const projectCounts = topContributorCredentials.reduce<Record<string, number>>((acc, c) => {
-            acc[c.project_id] = (acc[c.project_id] ?? 0) + 1;
-            return acc;
-          }, {});
-          const showcaseProjectId = Object.entries(projectCounts).sort((a, b) => b[1] - a[1])[0]?.[0];
-          const showcaseProjectData = projects?.find(p => p.id === showcaseProjectId);
-          if (!showcaseProjectId) return null;
-          const showcaseProject = {
-            id: showcaseProjectId,
-            name: showcaseProjectData?.name ?? `Project ${showcaseProjectId.slice(0, 6)}`,
-            logo_url: showcaseProjectData?.logo_url,
-            color: (showcaseProjectData as any)?.color,
-          };
-          const showcaseCredentials = topContributorCredentials
-            .filter(c => c.project_id === showcaseProjectId)
-            .map(c => ({
-              id: c.id,
-              description: c.description,
-              tx_hash: c.tx_hash,
-              credential_id_onchain: c.credential_id_onchain,
-              created_at: typeof c.created_at === "string" ? c.created_at : (c.created_at as Date).toISOString(),
-              status: c.status,
-            }));
+
           return (
-            <ProjectPassportCard
-              project={showcaseProject}
-              user={topContributorUser}
-              credentials={showcaseCredentials}
-            />
+            <div className={pairs.length === 1
+              ? "grid gap-6 mx-auto w-full max-w-sm"
+              : "grid grid-cols-1 md:grid-cols-2 gap-6 mx-auto w-full max-w-4xl"
+            }>
+              {pairs.map(({ contributorId, projectId, credentials }) => {
+                const contributor = users?.find(u => u.id === contributorId);
+                const projectData = projects?.find(p => p.id === projectId);
+                if (!contributor || !projectData) return null;
+                return (
+                  <ProjectPassportCard
+                    key={`${contributorId}:${projectId}`}
+                    project={{
+                      id: projectData.id,
+                      name: projectData.name ?? `Project ${projectData.id.slice(0, 6)}`,
+                      logo_url: (projectData as any).logo_url,
+                      color: (projectData as any).color,
+                    }}
+                    user={contributor}
+                    credentials={(credentials ?? []).map(c => ({
+                      id: c.id,
+                      description: c.description,
+                      tx_hash: c.tx_hash,
+                      credential_id_onchain: c.credential_id_onchain,
+                      created_at: typeof c.created_at === "string" ? c.created_at : (c.created_at as Date).toISOString(),
+                      status: c.status,
+                    }))}
+                  />
+                );
+              })}
+            </div>
           );
         })()}
       </section>
@@ -256,18 +269,17 @@ export default function Home() {
           </div>
         ) : (
           <div className="space-y-3">
-            {activity.map((event, i) => {
+            {activity.slice(windowStart, windowStart + 5).map((event, i) => {
               const style = EVENT_STYLES[event.type] ?? EVENT_STYLES["contribution_submitted"]!;
               return (
-                <div key={`${activityKey}-${i}`} className="flex items-center gap-4 border border-white/5 bg-card/30 rounded-xl px-5 py-4 hover:bg-card/50 transition-colors animate-in fade-in slide-in-from-bottom-1 duration-300" style={{ animationDelay: `${i * 40}ms` }}>
+                <div
+                  key={event.timestamp + event.type}
+                  className="flex items-center gap-4 border border-white/5 bg-card/30 rounded-xl px-5 py-4 hover:bg-card/50 transition-colors animate-in fade-in slide-in-from-bottom-2 duration-500"
+                  style={{ animationDelay: `${i * 60}ms` }}
+                >
                   <span className={`w-2 h-2 rounded-full flex-shrink-0 ${style.dot}`} />
                   <p className="text-sm text-foreground/90 flex-1 min-w-0 truncate">{event.label}</p>
-                  <div className="flex items-center gap-2 flex-shrink-0">
-                    <Badge variant="outline" className={`text-[9px] border ${style.badge}`}>{style.label}</Badge>
-                    <span className="text-xs text-muted-foreground font-mono flex items-center gap-1">
-                      <Clock className="w-3 h-3" /> {timeAgo(event.timestamp)}
-                    </span>
-                  </div>
+                  <Badge variant="outline" className={`text-[9px] border flex-shrink-0 ${style.badge}`}>{style.label}</Badge>
                 </div>
               );
             })}

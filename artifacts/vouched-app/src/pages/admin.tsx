@@ -12,7 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   ShieldCheck, ExternalLink, Lock, Upload, X, Loader2,
-  Plus, AlertCircle, Inbox, Building2, Globe,
+  Plus, AlertCircle, Inbox, Building2, Globe, Users,
 } from "lucide-react";
 import { useToast } from "@/components/ui/toast";
 import { useQueryClient } from "@tanstack/react-query";
@@ -131,6 +131,9 @@ export default function Admin() {
           <TabsTrigger value="projects" className="px-6">
             My Projects
           </TabsTrigger>
+          <TabsTrigger value="verified" className="px-6 data-[state=active]:bg-primary/20 data-[state=active]:text-primary">
+            Verified Contributors
+          </TabsTrigger>
         </TabsList>
 
         {/* ── Review Claims tab ── */}
@@ -154,6 +157,22 @@ export default function Admin() {
             <div className="space-y-14">
               {myProjects.map((project) => (
                 <ProjectReviewSection key={project.id} project={project} />
+              ))}
+            </div>
+          )}
+        </TabsContent>
+
+        {/* ── Verified Contributors tab ── */}
+        <TabsContent value="verified">
+          {myProjects.length === 0 ? (
+            <div className="flex flex-col items-center justify-center text-center py-24 border border-dashed border-white/10 rounded-2xl bg-card/20">
+              <Users className="h-10 w-10 text-muted-foreground/40 mb-3" />
+              <p className="text-muted-foreground text-sm">No projects yet — create one to start verifying contributors.</p>
+            </div>
+          ) : (
+            <div className="space-y-14">
+              {myProjects.map((project) => (
+                <VerifiedContributorsSection key={project.id} project={project} />
               ))}
             </div>
           )}
@@ -184,6 +203,91 @@ export default function Admin() {
           </div>
         </TabsContent>
       </Tabs>
+    </div>
+  );
+}
+
+// ── VerifiedContributorsSection ──────────────────────────────────────────────
+
+function VerifiedContributorsSection({ project }: { project: any }) {
+  const { data: contributions } = useListContributions({ project_id: project.id, status: "issued" });
+  const { data: allUsers } = useListUsers();
+  const accentColor: string = project.color ?? "#836EF9";
+
+  const verified = (contributions ?? [])
+    .map(c => ({ c, user: allUsers?.find(u => u.id === c.contributor_id) }))
+    .filter(({ user }) => user != null) as { c: any; user: any }[];
+
+  return (
+    <div>
+      <div className="flex items-center gap-3 mb-4">
+        <div
+          className="relative h-8 w-8 rounded-lg flex items-center justify-center overflow-hidden shrink-0 border text-xs font-bold"
+          style={{ background: `${accentColor}15`, borderColor: `${accentColor}30`, color: accentColor }}
+        >
+          {project.logo_url && (
+            <img src={project.logo_url} alt={project.name}
+              className="absolute inset-0 w-full h-full object-cover"
+              onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} />
+          )}
+          {project.name[0]?.toUpperCase()}
+        </div>
+        <h3 className="text-xl font-bold">{project.name}</h3>
+        <Badge className="bg-green-500/10 text-green-400 border border-green-500/20 text-xs gap-1">
+          <ShieldCheck className="h-3 w-3" /> {verified.length} verified
+        </Badge>
+      </div>
+
+      {verified.length === 0 ? (
+        <div className="flex items-center gap-3 text-sm text-muted-foreground bg-card/20 border border-dashed border-white/10 rounded-xl px-5 py-6">
+          <Users className="h-5 w-5 text-muted-foreground/40 shrink-0" />
+          No contributors verified yet for this project.
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {verified.map(({ c, user }) => {
+            const initial = user.display_name?.[0]?.toUpperCase() ?? "?";
+            const dateVerified = new Date(c.updated_at).toLocaleDateString("en-US", {
+              month: "short", day: "numeric", year: "numeric",
+            });
+            return (
+              <Card
+                key={c.id}
+                className="border-white/10 bg-card/40 hover:bg-card/60 transition-all overflow-hidden"
+                style={{ borderLeftColor: `${accentColor}60`, borderLeftWidth: "3px" }}
+              >
+                <CardContent className="p-4 flex items-center gap-4">
+                  <div className="relative w-12 h-12 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center overflow-hidden shrink-0">
+                    {user.avatar_url && (
+                      <img src={user.avatar_url} alt={user.display_name}
+                        className="absolute inset-0 w-full h-full object-cover"
+                        onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} />
+                    )}
+                    <span className="text-base font-bold text-primary leading-none">{initial}</span>
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-semibold text-sm text-foreground truncate">{user.display_name}</p>
+                    {user.role_title && (
+                      <p className="text-xs text-muted-foreground truncate">{user.role_title}</p>
+                    )}
+                    <div className="flex items-center gap-1 mt-1">
+                      <ShieldCheck className="w-3 h-3 text-green-500 shrink-0" />
+                      <span className="text-xs text-green-500 font-medium">Verified {dateVerified}</span>
+                    </div>
+                  </div>
+                  {c.tx_hash && (
+                    <a href={`https://monadexplorer.com/tx/${c.tx_hash}`}
+                      target="_blank" rel="noreferrer"
+                      className="shrink-0 text-muted-foreground hover:text-primary transition-colors" title="View onchain">
+                      <ExternalLink className="w-4 h-4" />
+                    </a>
+                  )}
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
