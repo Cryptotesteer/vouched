@@ -80,9 +80,15 @@ All `<img>` tags that load user-uploaded content use the "layered" pattern:
 
 ## Frontend
 - Dark theme, Monad purple `#836EF9`, Plus Jakarta Sans + Spline Sans Mono typography
-- Mobile nav: "Home" hidden on mobile (logo serves this), "Explore" shows compass icon on mobile, profile name + sign-out collapse to icon-only on mobile
+- Mobile nav: "Home" removed (logo links home), "Explore" = compass icon only, profile = avatar bubble (initials) + name hidden on mobile, sign-out = icon only on mobile
 - `useToast` shim in `src/components/ui/toast.tsx` wrapping sonner
 - Deep imports from `@workspace/api-client-react/src/generated/api.schemas` don't work — inline types instead
+- `useListXxx({ query: { enabled: ... } })` without `queryKey` causes TS2741 — use conditional params or skip enabled entirely
+- Activity feed polls every 30s via `setInterval` in home.tsx `useEffect`; `activityKey` state bumped on each fetch drives fade-in animation
+
+## API gotchas
+- Empty string passed as UUID column filter causes Supabase 500 — always guard: `if (typeof x === "string" && x.length > 0)`
+- 24h resubmission guard in contributions POST checks `status IN ('pending','issued')` within 24h window before creating new row
 
 ## Live URLs
 - Dev: Replit preview
