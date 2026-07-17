@@ -1,0 +1,1 @@
+- [Vouched project](vouched-project.md) — deployed contract, Supabase setup, env vars, arch decisions, and known gotchas for the Vouched credentialing app on Monad testnet

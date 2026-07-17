@@ -3,13 +3,22 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Vouched API — onchain proof of work for Web3 contributors on Monad testnet
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: users
+    description: User account operations
+  - name: projects
+    description: Project operations
+  - name: contributions
+    description: Contribution operations
+  - name: credentials
+    description: Onchain credential operations
+
 paths:
   /healthz:
     get:
@@ -24,6 +33,301 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /users:
+    post:
+      operationId: createUser
+      tags: [users]
+      summary: Register a user (contributor or project admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserInput"
+      responses:
+        "201":
+          description: User created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Wallet address already registered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    get:
+      operationId: listUsers
+      tags: [users]
+      summary: List users, optionally filtered by account type
+      parameters:
+        - in: query
+          name: account_type
+          schema:
+            type: string
+            enum: [contributor, project]
+          required: false
+      responses:
+        "200":
+          description: List of users
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/User"
+
+  /users/{id}:
+    get:
+      operationId: getUser
+      tags: [users]
+      summary: Get a user by ID
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: User found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "404":
+          description: User not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /projects:
+    post:
+      operationId: createProject
+      tags: [projects]
+      summary: Create a new project
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectInput"
+      responses:
+        "201":
+          description: Project created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    get:
+      operationId: listProjects
+      tags: [projects]
+      summary: List all projects
+      responses:
+        "200":
+          description: List of projects
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Project"
+
+  /projects/{id}:
+    get:
+      operationId: getProject
+      tags: [projects]
+      summary: Get a project by ID
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Project found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /contributions:
+    post:
+      operationId: createContribution
+      tags: [contributions]
+      summary: Submit a contribution for review
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContributionInput"
+      responses:
+        "201":
+          description: Contribution submitted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Contribution"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    get:
+      operationId: listContributions
+      tags: [contributions]
+      summary: List contributions, filtered by contributor or project
+      parameters:
+        - in: query
+          name: contributor_id
+          schema:
+            type: string
+          required: false
+        - in: query
+          name: project_id
+          schema:
+            type: string
+          required: false
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [pending, approved, rejected, issued]
+          required: false
+      responses:
+        "200":
+          description: List of contributions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Contribution"
+
+  /contributions/{id}:
+    get:
+      operationId: getContribution
+      tags: [contributions]
+      summary: Get a contribution by ID
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Contribution found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Contribution"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /contributions/{id}/issue:
+    post:
+      operationId: issueCredential
+      tags: [contributions]
+      summary: Issue an onchain credential for an approved contribution (backend wallet signs)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IssueCredentialInput"
+      responses:
+        "200":
+          description: Credential issued onchain
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Contribution"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /credentials/{credential_id}:
+    get:
+      operationId: getCredential
+      tags: [credentials]
+      summary: Get onchain credential details by credential ID
+      parameters:
+        - in: path
+          name: credential_id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Credential details from chain
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OnchainCredential"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /stats:
+    get:
+      operationId: getStats
+      tags: [health]
+      summary: Platform-wide stats (total credentials, contributors, projects)
+      responses:
+        "200":
+          description: Stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Stats"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +338,163 @@ components:
       required:
         - status
 
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+
+    User:
+      type: object
+      required: [id, display_name, account_type, created_at]
+      properties:
+        id:
+          type: string
+        display_name:
+          type: string
+        account_type:
+          type: string
+          enum: [contributor, project]
+        bio:
+          type: ["string", "null"]
+        avatar_url:
+          type: ["string", "null"]
+        created_at:
+          type: string
+          format: date-time
+
+    UserInput:
+      type: object
+      required: [display_name, account_type]
+      properties:
+        display_name:
+          type: string
+          minLength: 1
+        account_type:
+          type: string
+          enum: [contributor, project]
+        bio:
+          type: string
+        avatar_url:
+          type: string
+
+    Project:
+      type: object
+      required: [id, name, description, owner_id, created_at]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        owner_id:
+          type: string
+        website_url:
+          type: ["string", "null"]
+        logo_url:
+          type: ["string", "null"]
+        created_at:
+          type: string
+          format: date-time
+
+    ProjectInput:
+      type: object
+      required: [name, description, owner_id]
+      properties:
+        name:
+          type: string
+          minLength: 1
+        description:
+          type: string
+          minLength: 1
+        owner_id:
+          type: string
+        website_url:
+          type: string
+        logo_url:
+          type: string
+
+    Contribution:
+      type: object
+      required: [id, contributor_id, project_id, description, evidence_url, evidence_hash, status, created_at]
+      properties:
+        id:
+          type: string
+        contributor_id:
+          type: string
+        project_id:
+          type: string
+        description:
+          type: string
+        evidence_url:
+          type: string
+        evidence_hash:
+          type: string
+        status:
+          type: string
+          enum: [pending, approved, rejected, issued]
+        tx_hash:
+          type: ["string", "null"]
+        credential_id_onchain:
+          type: ["integer", "null"]
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    ContributionInput:
+      type: object
+      required: [contributor_id, project_id, description, evidence_url]
+      properties:
+        contributor_id:
+          type: string
+        project_id:
+          type: string
+        description:
+          type: string
+          minLength: 1
+        evidence_url:
+          type: string
+          minLength: 1
+
+    IssueCredentialInput:
+      type: object
+      required: [approved]
+      properties:
+        approved:
+          type: boolean
+
+    OnchainCredential:
+      type: object
+      required: [id, contributor, project, description, evidence_hash, issued_at]
+      properties:
+        id:
+          type: integer
+        contributor:
+          type: string
+        project:
+          type: string
+        description:
+          type: string
+        evidence_hash:
+          type: string
+        issued_at:
+          type: integer
+
+    Stats:
+      type: object
+      required: [total_credentials, total_contributors, total_projects, total_contributions]
+      properties:
+        total_credentials:
+          type: integer
+        total_contributors:
+          type: integer
+        total_projects:
+          type: integer
+        total_contributions:
+          type: integer

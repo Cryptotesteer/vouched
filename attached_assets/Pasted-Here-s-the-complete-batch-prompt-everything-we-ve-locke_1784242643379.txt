@@ -1,0 +1,36 @@
+Here's the complete batch prompt — everything we've locked, ready to send to your Replit agent in one message.
+
+---
+
+Please make the following updates to Vouched:
+
+**1. Homepage Hero**
+Replace the current hero with:
+- Eyebrow text (small, above headline): "Where work gets witnessed."
+- Headline: "Developers have GitHub. Community contributors have Vouched."
+- Tagline: "A verified, onchain work history for Web3 community managers, moderators, ambassadors, creators, and contributors. Build a living Project Passport approved by the projects you've worked with and independently verifiable on Monad."
+- Buttons: "Create Your Profile" (primary) and "Explore a Passport" (secondary)
+
+**2. Below the fold — real Passport only, no fake data**
+Add a section showing one real Project Passport (front + flip-to-back), pulling actual data from the database — the contributor with the most verified credentials. If no verified credentials exist yet, show a simple honest placeholder: "The first Project Passport will appear here soon." Do not use mock/demo data anywhere.
+
+**3. Three simple sections below that**
+- Contributors — "Build your reputation."
+- Organizations — "Verify or recognize contributors."
+- Recruiters — "Trust work, not screenshots."
+Keep each short — one line each, no long paragraphs.
+
+**4. Live Activity section**
+Add above "Recent Proofs of Work": a real-time feed of actual events — new contributor registrations, new project onboardings, contribution submissions, and credential approvals — each with a timestamp (e.g. "2 mins ago"). Show the most recent 5-6 real events, with a simple fallback message if nothing has happened yet.
+
+**5. Recent Proofs of Work section**
+This should show actual Project Passport cards (not simple name-only cards) for the contributors with the most verified credentials — up to 6, but show fewer if fewer exist. Real data only.
+
+**6. Header**
+Keep it minimal: logo + "Vouched" on the left, then "Explore," "Login," and "Register" on the right. No dropdowns or extra nav items.
+
+Please confirm once all of this is implemented, and flag anything that's unclear or needs a decision from me.
+
+---
+
+Send that, and let me know what it comes back with.

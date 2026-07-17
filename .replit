@@ -1,4 +1,4 @@
-modules = ["nodejs-24"]
+modules = ["nodejs-24", "python-base-3.13"]
 
 [deployment]
 router = "application"
@@ -22,5 +22,7 @@ timeoutMs = 20000
 [userenv]
 
 [userenv.shared]
-BACKEND_WALLET_ADDRESS = "0xAb04E279f2aCcb8D1E0CdA8a1601F41D96bc0ec3"
-SUPABASE_URL = "https://nbadfcwjnetgchwapuux.supabase.co/rest/v1/"
+BACKEND_WALLET_ADDRESS = "0x65097d7E885A7eE864a92301A1280e59BAb95c7e"
+SUPABASE_URL = "https://nbadfcwjnetgchwapuux.supabase.co"
+CONTRACT_ADDRESS = "0x082e9feF122B4437B9284E52d546eb1524936C15"
+VITE_SUPABASE_URL = "https://nbadfcwjnetgchwapuux.supabase.co"
