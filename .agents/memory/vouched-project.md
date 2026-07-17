@@ -1,58 +1,90 @@
 ---
 name: Vouched project
-description: Key facts, addresses, and decisions for the Vouched onchain credentialing platform on Monad testnet
+description: Key facts, addresses, and decisions for the Vouched onchain credentialing platform on Monad mainnet
 ---
 
 ## Deployed contract
-- **VouchedCredential.sol** at `0x082e9feF122B4437B9284E52d546eb1524936C15` on Monad testnet (chain ID 10143)
-- Deployment tx: `0xb3c9c93254777dafe7d95051972509f6b5ab47114a1e2cea449d407b6016a41d`
+- **VouchedCredential.sol** at `0x082e9feF122B4437B9284E52d546eb1524936C15` on **Monad mainnet** (chain ID 143)
+- Mainnet deployment tx: `0xf7c81fe…`, block 88250236, cost 0.0953 MON
+- Same address exists on testnet (chain 10143) from prior deploy at same deployer nonce
 - Owner / signer: `0x65097d7E885A7eE864a92301A1280e59BAb95c7e` (backend wallet)
-- Broadcast data at: `contracts/broadcast/Deploy.s.sol/10143/run-latest.json`
+- RPC: `rpc.monad.xyz`, explorer: `monadexplorer.com`
 
 ## Supabase setup
 - Project ref: `nbadfcwjnetgchwapuux`
 - URL: `https://nbadfcwjnetgchwapuux.supabase.co`
-- Migration SQL: `contracts/supabase-migration.sql` — must be run manually in Supabase dashboard since we have no DB password or PAT
+- Migration SQL: `contracts/supabase-migration.sql` — must be run manually in Supabase dashboard (no DB password / PAT available)
+- **Required manual SQL** (if not yet applied):
+  ```sql
+  ALTER TABLE users ADD COLUMN IF NOT EXISTS wallet_address text;
+  ALTER TABLE projects ADD COLUMN IF NOT EXISTS color text;
+  ```
+- **Why:** supabase-js cannot execute DDL; Management API requires PAT (not service role key); direct postgres requires DB password.
 
-**Why:** supabase-js cannot execute DDL; Management API requires PAT (not service role key); direct postgres requires DB password — user must run the migration SQL file manually.
+## Supabase Storage buckets
+- `avatars` and `logos` buckets must be **public**
+- The upload route calls `createBucket({ public: true })` then `updateBucket({ public: true })` on failure — this ensures existing private buckets are promoted
+- If images are broken on a fresh deployment, check Supabase dashboard → Storage → bucket settings and confirm both are public
+- **Why:** `getPublicUrl` always constructs a URL regardless of bucket visibility; images silently return 403 if the bucket is private
+
+## Image error handling pattern
+All `<img>` tags that load user-uploaded content use the "layered" pattern:
+```tsx
+<div className="relative ... overflow-hidden">
+  {url && <img src={url} ... className="absolute inset-0 ..." onError={(e) => { e.currentTarget.style.display = "none"; }} />}
+  <FallbackIcon />  {/* always rendered under the image */}
+</div>
+```
+**Why:** avoids useState overhead; if image loads it covers the icon; if it 404s, onError hides the img and the icon shows through.
+
+## Auth pattern
+- Email + password via Supabase Auth
+- Auth uid pinned to `users.id` at creation — `POST /api/users` accepts optional `id` field (server-side only)
+- **TypeScript note:** `UserInput` generated type omits `id` and `admin_email`; `ProjectInput` omits `admin_email` — cast `data` to `any` in register.tsx when passing these fields
+- After login: fetch `/api/users/{uid}` → route contributor → `/contributors/{id}`, project → `/admin`
+- Session persists via Supabase localStorage
+- AuthContext in `src/lib/auth.tsx`
+
+## Access control
+- `/projects/:id` is publicly accessible — shows "Issued Credentials" tab to all visitors
+- Pending Review tab + approve/reject buttons are **owner-only** (`isOwner = user?.id === project.owner_id`)
+- `/contribute` shows auth gate card immediately when not logged in (no form until authenticated)
+- `/admin` redirects non-project-account users to home
 
 ## Env vars needed
 - `CONTRACT_ADDRESS=0x082e9feF122B4437B9284E52d546eb1524936C15` ✅ set
 - `SUPABASE_URL=https://nbadfcwjnetgchwapuux.supabase.co` ✅ set
-- `VITE_SUPABASE_URL=https://nbadfcwjnetgchwapuux.supabase.co` ✅ set (non-secret, for Vite frontend)
+- `VITE_SUPABASE_URL=https://nbadfcwjnetgchwapuux.supabase.co` ✅ set
 - `BACKEND_WALLET_ADDRESS=0x65097d7E885A7eE864a92301A1280e59BAb95c7e` ✅ set
-- `BACKEND_WALLET_PRIVATE_KEY` ✅ secret set
-- `SUPABASE_PUBLISHABLE_KEY` ✅ secret set (backend only)
-- `VITE_SUPABASE_ANON_KEY` ✅ secret set (same value as SUPABASE_PUBLISHABLE_KEY, VITE_ prefix required for browser)
-- `SUPABASE_SECRET_KEY` ✅ secret set
-- `SESSION_SECRET` ✅ secret set
+- `BACKEND_WALLET_PRIVATE_KEY` ✅ secret
+- `SUPABASE_PUBLISHABLE_KEY` ✅ secret (backend)
+- `VITE_SUPABASE_ANON_KEY` ✅ secret (same value as SUPABASE_PUBLISHABLE_KEY, VITE_ prefix for browser bundle)
+- `SUPABASE_SECRET_KEY` ✅ secret
+- `SESSION_SECRET` ✅ secret
 
 ## Architecture
 - Backend wallet signs all `issueCredential(contributor, project, description, evidenceHash)` txns
-- No wallet connect — users enter wallet address as text
-- Supabase for off-chain data; service role key bypasses RLS
+- No wallet connect — contributors get a deterministic Ethereum address from `keccak256(uuid)` at registration
 - Gas: estimate + 10% buffer (Monad charges on gas_limit not gas used)
 - Evidence hash = `keccak256(evidenceUrl)` computed at submission
-
-## Auth (Supabase Auth)
-- Email + password via `supabase.auth.signUp` / `signInWithPassword`
-- Auth uid is used as the `id` in the `users` table — `POST /api/users` accepts optional `id` field to pin this
-- Session persists via Supabase localStorage (built-in, no extra work)
-- After login: fetch `/api/users/{uid}` to get `account_type`, route contributor → `/contributors/{id}`, project → `/admin`
-- Password reset: `resetPasswordForEmail(email, { redirectTo: .../reset-password })` → user clicks link → `updateUser({ password })`
-- AuthContext in `src/lib/auth.tsx`; Supabase client in `src/lib/supabase.ts`
-- **Why two keys:** `SUPABASE_PUBLISHABLE_KEY` is for the Node API server; `VITE_SUPABASE_ANON_KEY` is the same value but needs the VITE_ prefix to be bundled into browser code by Vite
+- Supabase for off-chain data; service role key bypasses RLS
 
 ## Foundry gotcha
 - `vm.envUint("BACKEND_WALLET_PRIVATE_KEY")` requires `0x` prefix — use `--private-key $PK` CLI flag instead
-- Deploy script uses `vm.startBroadcast()` without key arg (relies on CLI `--private-key`)
 - Always prefix shell commands: `export PATH="$HOME/.foundry/bin:$PATH"`
 
 ## API server
 - Routes in `artifacts/api-server/src/routes/`
-- Zod schema names: `CreateUserBody`, `GetUserResponse`, `CreateUserResponse`, `ListUsersResponse`, `GetProjectResponse`, `CreateProjectResponse`, `ListProjectsResponse`, `GetContributionResponse`, `CreateContributionResponse`, `IssueCredentialResponse`, `ListContributionsResponse`, `GetStatsResponse`
+- Key Zod schema names: `CreateUserBody`, `ListProjectsResponse`, `ListProjectsResponseItem`, `IssueCredentialResponse`, `ListContributionsResponse`, `GetStatsResponse`
+- `logo_url` and `color` ARE in `ListProjectsResponseItem` Zod schema but NOT in the orval-generated `Project` TypeScript interface — use `(project as any).color` / `(project as any).logo_url` until types are regenerated
 
-## Frontend (design)
+## Frontend
 - Dark theme, Monad purple `#836EF9`, Plus Jakarta Sans + Spline Sans Mono typography
-- `useToast` shim added to `src/components/ui/toast.tsx` wrapping sonner — design subagent used `useToast` hook pattern which wasn't exported
+- Mobile nav: "Home" hidden on mobile (logo serves this), "Explore" shows compass icon on mobile, profile name + sign-out collapse to icon-only on mobile
+- `useToast` shim in `src/components/ui/toast.tsx` wrapping sonner
 - Deep imports from `@workspace/api-client-react/src/generated/api.schemas` don't work — inline types instead
+
+## Live URLs
+- Dev: Replit preview
+- Production: `https://voucheed.replit.app`
+- GitHub: `https://github.com/Cryptotesteer/vouched`
