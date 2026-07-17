@@ -55,3 +55,10 @@ Thumbs.db
 .env.production
 .env.*.local
 *.env
+
+# Contracts — compiled artifacts and vendored libs
+contracts/out/
+contracts/cache/
+contracts/lib/
+contracts/broadcast/
+
