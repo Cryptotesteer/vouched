@@ -9,11 +9,13 @@ import { formatAddress, formatTxHash } from "@/lib/utils";
 import { useToast } from "@/components/ui/toast";
 import { useQueryClient } from "@tanstack/react-query";
 import { getListContributionsQueryKey } from "@workspace/api-client-react";
+import { useAuth } from "@/lib/auth";
 
 export default function ProjectDetail() {
   const { id } = useParams<{ id: string }>();
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const { user } = useAuth();
 
   const { data: project, isLoading: isLoadingProject } = useGetProject(id || "");
   const { data: contributions, isLoading: isLoadingContributions } = useListContributions({ project_id: id });
@@ -33,7 +35,7 @@ export default function ProjectDetail() {
       onError: (err) => {
         toast({
           title: "Issuance Failed",
-          description: err.error?.error || "Could not issue credential",
+          description: (err as any)?.error?.error || "Could not issue credential",
           variant: "destructive",
         });
       }
@@ -62,6 +64,9 @@ export default function ProjectDetail() {
     return <div className="container mx-auto px-4 py-12">Project not found</div>;
   }
 
+  // Only the project owner sees the pending review queue and issue/reject controls
+  const isOwner = !!user && project.owner_id === user.id;
+
   const pendingContributions = contributions?.filter(c => c.status === "pending") || [];
   const issuedCredentials = contributions?.filter(c => c.status === "issued") || [];
 
@@ -85,15 +90,17 @@ export default function ProjectDetail() {
         </div>
       </div>
 
-      {/* Tabs */}
+      {/* Tabs — pending review is owner-only */}
       <Tabs defaultValue="issued" className="w-full">
-        <TabsList className="grid w-full grid-cols-2 max-w-[400px] bg-card border border-white/5">
+        <TabsList className={`grid w-full max-w-[400px] bg-card border border-white/5 ${isOwner ? "grid-cols-2" : "grid-cols-1"}`}>
           <TabsTrigger value="issued" className="data-[state=active]:bg-primary/20 data-[state=active]:text-primary">
             Issued Credentials ({issuedCredentials.length})
           </TabsTrigger>
-          <TabsTrigger value="pending">
-            Pending Review ({pendingContributions.length})
-          </TabsTrigger>
+          {isOwner && (
+            <TabsTrigger value="pending">
+              Pending Review ({pendingContributions.length})
+            </TabsTrigger>
+          )}
         </TabsList>
 
         <TabsContent value="issued" className="mt-8">

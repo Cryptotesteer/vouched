@@ -201,6 +201,8 @@ export default function Register() {
       }
 
       // 2. Create profile record linked to auth uid
+      // Cast to any: the server accepts `id` at creation time, but the generated
+      // UserInput type omits it (it's server-set in normal updates).
       await createUser.mutateAsync({
         data: {
           id: uid,
@@ -213,7 +215,7 @@ export default function Register() {
           contact_discord: values.contact_discord || undefined,
           contact_telegram: values.contact_telegram || undefined,
           contact_email: values.contact_email || undefined,
-        },
+        } as any, // `id` accepted by server but omitted from generated UserInput type
       });
 
       // If Supabase returned a live session (email confirmation disabled), go straight to profile.
@@ -261,8 +263,7 @@ export default function Register() {
           id: uid,
           account_type: "project",
           display_name: values.project_name,
-          admin_email: values.admin_email,
-        },
+        } as any, // `id` accepted by server but omitted in generated type
       });
 
       // 3. Create the project record linked to that user
@@ -272,10 +273,10 @@ export default function Register() {
           description: values.description,
           owner_id: user.id,
           logo_url: logoUrl || undefined,
-          admin_email: values.admin_email,
+          admin_email: values.admin_email, // accepted by server, omitted from generated ProjectInput
           website_url: values.website_url || undefined,
           x_handle: values.x_handle || undefined,
-        },
+        } as any,
       });
 
       // Same as contributor path: if Supabase already has a live session

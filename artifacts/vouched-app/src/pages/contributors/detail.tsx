@@ -73,7 +73,7 @@ export default function ContributorDetail() {
       id: projectId,
       name: project?.name ?? `Project ${projectId.slice(0, 6)}`,
       logo_url: project?.logo_url,
-      color: project?.color,
+      color: (project as any)?.color,
     };
     return { project: passportProject, creds };
   });
@@ -87,16 +87,16 @@ export default function ContributorDetail() {
       <div className="flex flex-col md:flex-row gap-8 items-start md:items-center">
 
         {/* Avatar */}
-        <div className="h-32 w-32 rounded-2xl bg-gradient-to-br from-primary/30 to-background flex items-center justify-center border border-primary/20 shrink-0 overflow-hidden">
-          {(user as any).avatar_url ? (
+        <div className="relative h-32 w-32 rounded-2xl bg-gradient-to-br from-primary/30 to-background flex items-center justify-center border border-primary/20 shrink-0 overflow-hidden">
+          {(user as any).avatar_url && (
             <img
               src={(user as any).avatar_url}
               alt={user.display_name}
-              className="h-full w-full object-cover"
+              className="absolute inset-0 h-full w-full object-cover"
+              onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
             />
-          ) : (
-            <UserIcon className="h-12 w-12 text-primary" />
           )}
+          <UserIcon className="h-12 w-12 text-primary" />
         </div>
 
         <div className="space-y-4 flex-1">

@@ -87,21 +87,20 @@ export function ProjectPassportCard({ project, user, credentials }: Props) {
 
             {/* Project identity */}
             <div className="flex items-center gap-2.5 mb-6">
-              {project.logo_url ? (
-                <img
-                  src={project.logo_url}
-                  alt={project.name}
-                  className="w-8 h-8 rounded-lg object-cover border"
-                  style={{ borderColor: `${accent}40` }}
-                />
-              ) : (
-                <div
-                  className="w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold shrink-0"
-                  style={{ background: `${accent}20`, color: accent }}
-                >
-                  {project.name[0]?.toUpperCase()}
-                </div>
-              )}
+              <div
+                className="relative w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 overflow-hidden"
+                style={{ background: `${accent}20`, border: `1px solid ${accent}40` }}
+              >
+                {project.logo_url && (
+                  <img
+                    src={project.logo_url}
+                    alt={project.name}
+                    className="absolute inset-0 w-full h-full object-cover"
+                    onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
+                  />
+                )}
+                <span style={{ color: accent }}>{project.name[0]?.toUpperCase()}</span>
+              </div>
               <h2 className="text-base font-bold tracking-tight truncate">{project.name}</h2>
             </div>
 

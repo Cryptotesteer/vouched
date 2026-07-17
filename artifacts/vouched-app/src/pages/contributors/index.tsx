@@ -122,46 +122,47 @@ export default function Explore() {
                   const verifiedCount = contributorCountByProject[project.id] ?? 0;
                   const accentColor = (project as any).color ?? "#7c3aed";
                   return (
-                    <Card
-                      key={project.id}
-                      className="border-white/10 bg-card/40 h-full overflow-hidden"
-                      style={{ borderColor: `${accentColor}30` }}
-                    >
-                      {/* Accent stripe */}
-                      <div className="h-1 w-full" style={{ background: accentColor }} />
-                      <CardHeader className="flex flex-row items-center gap-4 pb-4 pt-4">
-                        <div
-                          className="h-12 w-12 rounded-xl flex items-center justify-center border shrink-0 overflow-hidden"
-                          style={{ borderColor: `${accentColor}40`, background: `${accentColor}15` }}
-                        >
-                          {(project as any).logo_url ? (
-                            <img
-                              src={(project as any).logo_url}
-                              alt={project.name}
-                              className="h-full w-full object-cover"
-                            />
-                          ) : (
+                    <Link key={project.id} href={`/projects/${project.id}`} className="block h-full">
+                      <Card
+                        className="border-white/10 bg-card/40 hover:bg-card/60 hover:border-primary/30 transition-all cursor-pointer h-full overflow-hidden"
+                        style={{ borderColor: `${accentColor}30` }}
+                      >
+                        {/* Accent stripe */}
+                        <div className="h-1 w-full" style={{ background: accentColor }} />
+                        <CardHeader className="flex flex-row items-center gap-4 pb-4 pt-4">
+                          <div
+                            className="relative h-12 w-12 rounded-xl flex items-center justify-center border shrink-0 overflow-hidden"
+                            style={{ borderColor: `${accentColor}40`, background: `${accentColor}15` }}
+                          >
+                            {(project as any).logo_url && (
+                              <img
+                                src={(project as any).logo_url}
+                                alt={project.name}
+                                className="absolute inset-0 h-full w-full object-cover"
+                                onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
+                              />
+                            )}
                             <Building2 className="h-6 w-6" style={{ color: accentColor }} />
-                          )}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <CardTitle className="text-lg truncate">{project.name}</CardTitle>
-                          {(project as any).description && (
-                            <CardDescription className="text-xs mt-0.5 line-clamp-1 text-muted-foreground">
-                              {(project as any).description}
-                            </CardDescription>
-                          )}
-                        </div>
-                      </CardHeader>
-                      <CardContent>
-                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                          <ShieldCheck className="w-4 h-4" style={{ color: accentColor }} />
-                          {verifiedCount === 0
-                            ? "No verified contributors yet"
-                            : `${verifiedCount} verified contributor${verifiedCount !== 1 ? "s" : ""}`}
-                        </div>
-                      </CardContent>
-                    </Card>
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <CardTitle className="text-lg truncate">{project.name}</CardTitle>
+                            {(project as any).description && (
+                              <CardDescription className="text-xs mt-0.5 line-clamp-1 text-muted-foreground">
+                                {(project as any).description}
+                              </CardDescription>
+                            )}
+                          </div>
+                        </CardHeader>
+                        <CardContent>
+                          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                            <ShieldCheck className="w-4 h-4" style={{ color: accentColor }} />
+                            {verifiedCount === 0
+                              ? "No verified contributors yet"
+                              : `${verifiedCount} verified contributor${verifiedCount !== 1 ? "s" : ""}`}
+                          </div>
+                        </CardContent>
+                      </Card>
+                    </Link>
                   );
                 })}
               </div>

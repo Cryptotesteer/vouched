@@ -21,7 +21,7 @@ const formSchema = z.object({
 
 export default function Contribute() {
   const { toast } = useToast();
-  const { user } = useAuth();
+  const { user, isLoading: isLoadingAuth } = useAuth();
   const [, setLocation] = useLocation();
   const createContribution = useCreateContribution();
   const { data: projects, isLoading: isLoadingProjects } = useListProjects();
@@ -35,19 +35,42 @@ export default function Contribute() {
     },
   });
 
-  function onSubmit(values: z.infer<typeof formSchema>) {
-    if (!user) {
-      toast({
-        title: "Not signed in",
-        description: "Please log in before submitting a contribution.",
-        variant: "destructive",
-      });
-      setLocation("/login");
-      return;
-    }
+  // Show auth gate while session is resolving or if user is not logged in
+  if (isLoadingAuth) {
+    return (
+      <div className="container mx-auto px-4 py-16 max-w-md text-center text-muted-foreground">
+        Loading…
+      </div>
+    );
+  }
 
+  if (!user) {
+    return (
+      <div className="container mx-auto px-4 py-16 max-w-md">
+        <Card className="border-white/10 bg-card/40 backdrop-blur-xl text-center">
+          <CardHeader className="space-y-3">
+            <Hexagon className="h-10 w-10 text-primary fill-primary/20 mx-auto" />
+            <CardTitle className="text-2xl">Sign in to submit work</CardTitle>
+            <CardDescription>
+              You need a contributor account to claim work and receive onchain credentials.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-3">
+            <Button className="w-full" onClick={() => setLocation("/login")}>
+              Sign In
+            </Button>
+            <Button variant="outline" className="w-full border-white/10" onClick={() => setLocation("/register")}>
+              Create Contributor Account
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  function onSubmit(values: z.infer<typeof formSchema>) {
     createContribution.mutate(
-      { data: { ...values, contributor_id: user.id } },
+      { data: { ...values, contributor_id: user!.id } },
       {
         onSuccess: () => {
           toast({
@@ -59,7 +82,7 @@ export default function Contribute() {
         onError: (err) => {
           toast({
             title: "Submission Failed",
-            description: err.error?.error || "Could not submit contribution.",
+            description: (err as any)?.error?.error || "Could not submit contribution.",
             variant: "destructive",
           });
         },

@@ -33,8 +33,14 @@ router.post("/upload", upload.single("file"), async (req, res): Promise<void> =>
     return;
   }
 
-  // Ensure bucket exists (ignore error if it already exists)
-  await supabase.storage.createBucket(bucket, { public: true }).catch(() => {});
+  // Ensure bucket exists and is public.
+  // createBucket fails silently if the bucket already exists, so we also call
+  // updateBucket to guarantee public access even if the bucket was created private.
+  const { error: createErr } = await supabase.storage.createBucket(bucket, { public: true });
+  if (createErr) {
+    // Bucket likely already exists — make sure it is public regardless.
+    await supabase.storage.updateBucket(bucket, { public: true }).catch(() => {});
+  }
 
   const ext = path.extname(originalname) || ".jpg";
   const filename = `${Date.now()}-${Math.random().toString(36).slice(2)}${ext}`;

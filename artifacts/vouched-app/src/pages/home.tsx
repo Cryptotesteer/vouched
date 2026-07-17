@@ -37,13 +37,17 @@ function MiniPassport({ user, credentialCount, topProjects }: MiniPassportProps)
         <div className="absolute top-0 left-0 w-1 h-full bg-gradient-to-b from-primary to-transparent opacity-50" />
         <CardHeader className="pb-3">
           <div className="flex items-center gap-3">
-            {user.avatar_url ? (
-              <img src={user.avatar_url} alt={user.display_name} className="w-10 h-10 rounded-full object-cover border border-primary/30" />
-            ) : (
-              <div className="w-10 h-10 rounded-full bg-primary/10 border border-primary/30 flex items-center justify-center flex-shrink-0">
-                <span className="text-sm font-bold text-primary">{user.display_name[0].toUpperCase()}</span>
-              </div>
-            )}
+            <div className="relative w-10 h-10 rounded-full bg-primary/10 border border-primary/30 flex items-center justify-center flex-shrink-0 overflow-hidden">
+              {user.avatar_url && (
+                <img
+                  src={user.avatar_url}
+                  alt={user.display_name}
+                  className="absolute inset-0 w-full h-full object-cover"
+                  onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
+                />
+              )}
+              <span className="text-sm font-bold text-primary">{user.display_name[0].toUpperCase()}</span>
+            </div>
             <div className="min-w-0">
               <p className="font-semibold text-sm truncate">{user.display_name}</p>
               {user.role_title && <p className="text-xs text-primary/70 truncate">{user.role_title}</p>}
@@ -179,7 +183,7 @@ export default function Home() {
             id: showcaseProjectId,
             name: showcaseProjectData?.name ?? `Project ${showcaseProjectId.slice(0, 6)}`,
             logo_url: showcaseProjectData?.logo_url,
-            color: showcaseProjectData?.color,
+            color: (showcaseProjectData as any)?.color,
           };
           const showcaseCredentials = topContributorCredentials
             .filter(c => c.project_id === showcaseProjectId)

@@ -1,10 +1,11 @@
+import { useState, useRef } from "react";
 import { useListProjects, useListContributions, useIssueCredential, useListUsers, useCreateProject } from "@workspace/api-client-react";
 import { Link, useLocation } from "wouter";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Plus, ExternalLink, ShieldAlert, Lock } from "lucide-react";
+import { Plus, ExternalLink, ShieldAlert, Lock, Upload, X, Loader2 } from "lucide-react";
 import { useToast } from "@/components/ui/toast";
 import { useQueryClient } from "@tanstack/react-query";
 import { getListContributionsQueryKey, getListProjectsQueryKey } from "@workspace/api-client-react";
@@ -15,6 +16,18 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/lib/auth";
+
+async function uploadFile(file: File, bucket: "avatars" | "logos"): Promise<string> {
+  const fd = new FormData();
+  fd.append("file", file);
+  const res = await fetch(`/api/upload?bucket=${bucket}`, { method: "POST", body: fd });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error((err as any).error || "Upload failed");
+  }
+  const { url } = await res.json();
+  return url as string;
+}
 
 const projectFormSchema = z.object({
   name: z.string().min(2),
@@ -30,7 +43,8 @@ export default function Admin() {
 
   const activeAdminId = user?.id ?? "";
 
-  const { data: projects } = useListProjects({ query: { enabled: !!activeAdminId } });
+  // The auth guard above ensures activeAdminId is set before this renders
+  const { data: projects } = useListProjects();
   const myProjects = projects?.filter(p => p.owner_id === activeAdminId) || [];
 
   // Show loading state while session resolves
@@ -229,22 +243,42 @@ function CreateProjectForm({ ownerId }: { ownerId: string }) {
   const createProject = useCreateProject();
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const [logoUrl, setLogoUrl] = useState<string | null>(null);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+  const logoInputRef = useRef<HTMLInputElement>(null);
 
   const form = useForm<z.infer<typeof projectFormSchema>>({
     resolver: zodResolver(projectFormSchema),
     defaultValues: { name: "", description: "", website_url: "" },
   });
 
+  async function handleLogoChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingLogo(true);
+    try {
+      const url = await uploadFile(file, "logos");
+      setLogoUrl(url);
+    } catch {
+      toast({ title: "Upload failed", description: "Could not upload logo. Please try again.", variant: "destructive" });
+    } finally {
+      setUploadingLogo(false);
+      if (logoInputRef.current) logoInputRef.current.value = "";
+    }
+  }
+
   const onSubmit = (values: z.infer<typeof projectFormSchema>) => {
     createProject.mutate({ 
       data: { 
         ...values, 
-        owner_id: ownerId 
+        owner_id: ownerId,
+        ...(logoUrl ? { logo_url: logoUrl } : {}),
       } 
     }, {
       onSuccess: () => {
         toast({ title: "Project Created", description: "Your project is now live." });
         form.reset();
+        setLogoUrl(null);
         queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() });
       }
     });
@@ -299,8 +333,36 @@ function CreateProjectForm({ ownerId }: { ownerId: string }) {
                 </FormItem>
               )}
             />
-            <Button type="submit" className="w-full" disabled={createProject.isPending}>
-              Create Project
+
+            {/* Logo upload */}
+            <div className="space-y-1.5">
+              <p className="text-sm font-medium">Project Logo <span className="text-muted-foreground text-xs font-normal">(optional)</span></p>
+              <input ref={logoInputRef} type="file" accept="image/*" className="hidden" onChange={handleLogoChange} />
+              {logoUrl ? (
+                <div className="flex items-center gap-3 p-3 rounded-lg border border-primary/30 bg-primary/5">
+                  <img src={logoUrl} alt="Logo preview" className="h-10 w-10 rounded-md object-cover border border-white/10" />
+                  <span className="text-xs text-muted-foreground flex-1 truncate">Logo uploaded</span>
+                  <Button type="button" variant="ghost" size="sm" className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive" onClick={() => setLogoUrl(null)}>
+                    <X className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="w-full border-dashed border-white/15 bg-white/[0.02] hover:border-white/30 gap-2"
+                  onClick={() => logoInputRef.current?.click()}
+                  disabled={uploadingLogo}
+                >
+                  {uploadingLogo ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+                  {uploadingLogo ? "Uploading…" : "Upload Logo"}
+                </Button>
+              )}
+            </div>
+
+            <Button type="submit" className="w-full" disabled={createProject.isPending || uploadingLogo}>
+              {createProject.isPending ? <><Loader2 className="h-4 w-4 animate-spin mr-2" />Creating…</> : "Create Project"}
             </Button>
           </form>
         </Form>
