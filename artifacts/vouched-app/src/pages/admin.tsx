@@ -53,6 +53,7 @@ const projectFormSchema = z.object({
 export default function Admin() {
   const { user, profile, isLoading: isLoadingAuth } = useAuth();
   const [, setLocation] = useLocation();
+  const [activeTab, setActiveTab] = useState("review");
 
   const { data: projects } = useListProjects();
   const activeAdminId = user?.id ?? "";
@@ -120,7 +121,7 @@ export default function Admin() {
       </div>
 
       {/* ── Tabs ── */}
-      <Tabs defaultValue="review" className="w-full">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
         <TabsList className="bg-card/60 border border-white/10 mb-8 h-11">
           <TabsTrigger
             value="review"
@@ -147,9 +148,7 @@ export default function Admin() {
               <p className="text-muted-foreground text-sm mb-6 max-w-xs">
                 Create your first project to start receiving and reviewing work claims.
               </p>
-              <Button variant="outline" className="border-white/10 gap-2" onClick={() => {
-                (document.querySelector('[data-value="projects"]') as HTMLElement)?.click();
-              }}>
+              <Button variant="outline" className="border-white/10 gap-2" onClick={() => setActiveTab("projects")}>
                 <Plus className="h-4 w-4" /> Create a Project
               </Button>
             </div>

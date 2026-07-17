@@ -37,7 +37,7 @@ function MiniPassport({ user, credentialCount, topProjects }: MiniPassportProps)
                   onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
                 />
               )}
-              <span className="text-sm font-bold text-primary">{user.display_name[0].toUpperCase()}</span>
+              <span className="text-sm font-bold text-primary">{user.display_name?.[0]?.toUpperCase() ?? "?"}</span>
             </div>
             <div className="min-w-0">
               <p className="font-semibold text-sm truncate">{user.display_name}</p>
@@ -73,22 +73,38 @@ export default function Home() {
   const [windowStart, setWindowStart] = useState(0);
 
   useEffect(() => {
-    const load = () =>
-      fetch("/api/activity")
+    let cancelled = false;
+    const load = () => {
+      const ctrl = new AbortController();
+      fetch("/api/activity", { signal: ctrl.signal })
         .then((r) => r.json())
-        .then((data) => { setActivity(data); setWindowStart(0); })
-        .catch(() => setActivity([]));
+        .then((data: { type: string; label: string; timestamp: string }[]) => {
+          if (!cancelled) {
+            setActivity(prev => {
+              // Only reset window on first load (prev === null)
+              if (prev === null) setWindowStart(0);
+              return data;
+            });
+          }
+        })
+        .catch(() => { if (!cancelled) setActivity(prev => prev ?? []); });
+      return ctrl;
+    };
 
-    load(); // initial fetch
-    const interval = setInterval(load, 30_000); // poll every 30 s
-    return () => clearInterval(interval);
+    const ctrl = load();
+    const interval = setInterval(load, 30_000);
+    return () => {
+      cancelled = true;
+      ctrl.abort();
+      clearInterval(interval);
+    };
   }, []);
 
-  // Rolling ticker: cycle through events every 3 s when there are more than 5
+  // Rolling ticker: cycle through all events every 3 s whenever there are 2+
   useEffect(() => {
-    if (!activity || activity.length <= 5) { setWindowStart(0); return; }
+    if (!activity || activity.length < 2) { setWindowStart(0); return; }
     const t = setInterval(() => {
-      setWindowStart(prev => (prev >= activity.length - 5 ? 0 : prev + 1));
+      setWindowStart(prev => (prev + 1) % activity.length);
     }, 3000);
     return () => clearInterval(t);
   }, [activity?.length]);

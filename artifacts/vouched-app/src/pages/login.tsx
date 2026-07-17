@@ -44,12 +44,17 @@ export default function Login() {
         return;
       }
 
-      // Fetch profile to determine where to route
+      // Fetch profile to determine where to route. Retry up to 5× with back-off
+      // to handle the race condition where the profile row isn't visible yet.
       const uid = data.user.id;
       try {
-        const res = await fetch(`/api/users/${uid}`);
-        if (res.ok) {
-          const profile = await res.json();
+        let profile: { account_type: string } | null = null;
+        for (let attempt = 0; attempt < 5; attempt++) {
+          if (attempt > 0) await new Promise(r => setTimeout(r, 600 * attempt));
+          const res = await fetch(`/api/users/${uid}`);
+          if (res.ok) { profile = await res.json(); break; }
+        }
+        if (profile) {
           if (profile.account_type === "project") {
             setLocation("/admin");
           } else {
@@ -57,7 +62,6 @@ export default function Login() {
           }
           return;
         }
-        // Profile fetch returned non-OK (profile row not found yet — race condition on first login)
         toast({
           title: "Profile not ready",
           description: "Your account was created but the profile is still loading. Please try logging in again in a moment.",
