@@ -89,6 +89,10 @@ All `<img>` tags that load user-uploaded content use the "layered" pattern:
 ## API gotchas
 - Empty string passed as UUID column filter causes Supabase 500 — always guard: `if (typeof x === "string" && x.length > 0)`
 - 24h resubmission guard in contributions POST checks `status IN ('pending','issued')` within 24h window before creating new row
+- Issue route sets status "approved" as intermediate step before calling chain — if chain fails status stays "approved" (not "pending"). Route now reverts to "pending" on chain failure so admin can retry
+- `wallet_address` can be null for users registered before the column was added — issue route now falls back to `deriveWalletAddress(contributor_id)` (same keccak256-based deterministic derivation used at registration)
+- Approve button must use inline `style={{ background: '#836EF9', color: '#fff' }}` — Tailwind `bg-primary` can render as white box on the admin page due to unresolved `--primary-border` CSS variable in the default Button variant; always test admin buttons visually
+- After issuing a credential, invalidate `getListContributionsQueryKey({})`, `getListContributionsQueryKey({ status: 'issued' })`, AND `getListUsersQueryKey()` — not just the project+pending key — so passport cards update on home/profile pages without a reload
 
 ## Live URLs
 - Dev: Replit preview
